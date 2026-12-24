@@ -35,7 +35,10 @@ class AtlasPlanner:
             or not 0 < stamp - self.stamp <= 0.35
         ):
             self.index.retry_hint = False
-        match = self.index.locate(image)
+        geometry = image
+        if image is not None and self.player.perception is not None:
+            geometry = self.player.perception.geometry(image)
+        match = self.index.locate(geometry)
         propagated = False
         origin = stamp
         if (

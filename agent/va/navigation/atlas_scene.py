@@ -55,6 +55,14 @@ class AtlasScenePolicy(ScenePolicy):
                 ArrivalEvidence(r["xy"], r["labels"], len(names)),
             )
         self.nav = AtlasPlanner(resources, player)
+        if "perception" in data:
+            from .perception import LandmarkMatcher, Perception
+
+            if data["perception"] != "segmented_root_v1":
+                raise ValueError("Unsupported minimap perception format")
+            player.perception = Perception(path, self.device, data["bearing_threshold"])
+            for reference in self.nav.index.references.values():
+                reference.matcher = LandmarkMatcher(reference)
         memory = data.get("recovery_memory", 1)
         if not isinstance(memory, int) or memory < 1:
             raise ValueError("Invalid recovery memory length")

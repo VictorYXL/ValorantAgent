@@ -7,6 +7,8 @@ import torch
 
 
 class PlayerLocator:
+    perception = None
+
     def __init__(
         self,
         path,
@@ -88,6 +90,17 @@ class PlayerLocator:
             sigma = self.center_prior_cells * image.shape[1] / heat.shape[-1]
             confidence = -np.expm1(-0.5 * (abs(offset) / sigma) ** 4)
             position = complex(anchor.x, anchor.y) + offset * rotation * confidence
+        if self.perception is not None:
+            angle, conf = self.perception.bearing(image, uv[score.argmax()])
+            self.heading_valid = angle is not None and conf > self.perception.threshold
+            self.heading_log = dict(source="vector", angle=angle, conf=conf)
+            heading = anchor.heading_deg + (angle if self.heading_valid else 0.0)
+            return replace(
+                anchor,
+                x=float(position.real),
+                y=float(position.imag),
+                heading_deg=heading,
+            )
         heading = anchor.heading_deg
         self.heading_valid = True
         if self.use_arrow:
