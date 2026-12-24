@@ -14,7 +14,11 @@ from agent.va.model_catalog import read_package
 from utils.va_protocol import pack_feedback
 
 
-def examples(manifest, student, teacher):
+def examples(manifest, student, teacher, repeats=0, seed=0):
+    """Resample recorded visual feedback by shop phase for teacher queries."""
+    if repeats < 0:
+        raise ValueError("Combination repeats must be nonnegative")
+    pools = ([], [], [])
     for row in json.loads(manifest.read_text(encoding="utf8")):
         path = manifest.parent / (row["name"] + ".npz")
         if path.resolve().parent != manifest.resolve().parent:
@@ -53,19 +57,42 @@ def examples(manifest, student, teacher):
                     : events.searchsorted(stamp)
                 ]
                 current = images[i]
-                yield pack_feedback(
-                    past, current if prev is None else prev, current
-                ), goal, target
+                image = pack_feedback(past, current if prev is None else prev, current)
+                if repeats:
+                    phase = 0 if not past else 2 if len(past) == len(events) else 1
+                    pools[phase].append(image[72:].copy())
+                yield image, goal, target
                 prev = current
+
+    if not repeats:
+        return
+    if any(len(pool) < repeats for pool in pools):
+        raise ValueError("Need more frames per shop phase for combination sampling")
+    rng = np.random.default_rng(seed)
+    groups = [(name,) for name in teacher.goals]
+    groups.extend(names for names, _ in teacher.sequences)
+    blank = np.zeros((72, 128, 3), dtype=np.uint8)
+    for names in groups:
+        goal = student.encode_group([student.goals[name] for name in names])
+        target = teacher.encode_group([teacher.goals[name] for name in names])
+        history = ["B", *(["click"] * len(names)), "B"]
+        for count in range(len(history) + 1):
+            phase = 0 if not count else 2 if count == len(history) else 1
+            pool = pools[phase]
+            template = pack_feedback(history[:count], blank, blank)
+            for index in rng.choice(len(pool), repeats, replace=False):
+                image = template.copy()
+                image[72:] = pool[index]
+                yield image, goal, target
 
 
 @torch.no_grad()
-def targets(manifest, student, teacher, policy, device):
+def targets(manifest, student, teacher, policy, device, repeats=0, seed=0):
     from itertools import batched
 
     expert = torch.jit.load(str(teacher.path / "policy.pt"), map_location=device).eval()
     batches = []
-    for batch in batched(examples(manifest, student, teacher), 48):
+    for batch in batched(examples(manifest, student, teacher, repeats, seed), 48):
         rgb, ids, query = zip(*batch)
         image = (
             torch.tensor(np.stack(rgb), device=device).permute(0, 3, 1, 2).contiguous()
@@ -126,7 +153,15 @@ def run(args):
     for param in base.parameters():
         param.requires_grad_(True)
     with torch.jit.optimized_execution(False):
-        features, goals, y = targets(args.manifest, student, teacher, policy, device)
+        features, goals, y = targets(
+            args.manifest,
+            student,
+            teacher,
+            policy,
+            device,
+            args.combination_repeats,
+            args.seed,
+        )
     nav = torch.tensor(
         [
             ids
@@ -220,4 +255,10 @@ if __name__ == "__main__":
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--lr", type=float, default=0.0005)
     parser.add_argument("--seed", type=int, default=782)
+    parser.add_argument(
+        "--combination-repeats",
+        type=int,
+        default=0,
+        help="Extra teacher queries per supported purchase sequence and action prefix",
+    )
     run(parser.parse_args())
