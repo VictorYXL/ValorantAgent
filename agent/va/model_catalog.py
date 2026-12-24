@@ -69,6 +69,18 @@ def read_package(path):
                 path.name, "waypoints"
             )
         }
+    # Older launchers must reject packages requiring the recurrent decoder.
+    # The external action format remains unified_v1.
+    if isinstance(config, dict) and config.get("protocol") == "unified_motion_v1":
+        nav = json.loads((path / "navigation.json").read_text("utf-8"))
+        if (
+            not isinstance(nav, dict)
+            or nav.get("motion_decoder") != "gru_v1"
+            or nav.get("motion_history") != 4
+            or not (path / "motion.pt").is_file()
+        ):
+            raise ValueError("Incomplete recurrent motion package")
+        config["protocol"] = "unified_v1"
     if not isinstance(config, dict) or config.get("protocol") not in (
         "waypoints",
         "controls_v1",

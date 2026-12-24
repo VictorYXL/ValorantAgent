@@ -19,6 +19,16 @@ class Predictor(Navigation):
         super().__init__(replace(package, goals=goals, sequences=()))
         self.package = package
         config = json.loads((package.path / "navigation.json").read_text("utf8"))
+        self.motion = None
+        decoder = config.get("motion_decoder")
+        if decoder is not None:
+            if decoder != "gru_v1" or config.get("motion_history") != 4:
+                raise ValueError("Unsupported motion decoder")
+            self.motion = torch.jit.load(
+                str(package.path / "motion.pt"), map_location="cpu"
+            ).eval()
+            for graph in self.model.nav.graphs.values():
+                graph.wide = None
         frames = config.get("arrival_frames", 2)
         if frames not in (2, 3, 6):
             raise ValueError("Unsupported arrival history length")
@@ -45,9 +55,39 @@ class Predictor(Navigation):
 
     def reset(self):
         super().reset()
+        self.motion_state = None
         self.heading_history = [0.0] * self.heading_frames
         self.older_evidence = [0.0] * self.history_size
         self.previous_action = [0.0] * 4
+
+    @torch.inference_mode()
+    def motion_keys(self, near, far, yaw):
+        pose = self.model.nav.pose
+        position = complex(pose.x, pose.y)
+        if self.motion_state is None:
+            action = displacement = 0j
+            hidden = torch.zeros(1, 48)
+        else:
+            previous, axis, action, hidden = self.motion_state
+            displacement = (position - previous) / axis / 6
+        obs = [action.real, action.imag, displacement.real, displacement.imag]
+        context = [
+            np.cos(near),
+            np.sin(near),
+            np.cos(far),
+            np.sin(far),
+        ] + self.previous_action
+        logits, hidden = self.motion(
+            torch.tensor([obs], dtype=torch.float32),
+            torch.tensor([context], dtype=torch.float32),
+            hidden,
+        )
+        index = int(logits.argmax())
+        # Express feedback in the previous route frame used during training.
+        axis = -1j * np.exp(1j * (np.deg2rad(pose.heading_deg) + near))
+        action = np.exp(1j * (index * np.pi / 4 + np.deg2rad(yaw / 2) - near))
+        self.motion_state = position, axis, action, hidden
+        return list(("W", "WD", "D", "SD", "S", "AS", "A", "WA")[index])
 
     def is_navigation(self, row):
         return tuple(row) in self.goals
@@ -97,6 +137,7 @@ class Predictor(Navigation):
             or self.model.stamp is None
             or not 0 < stamp - self.model.stamp <= 0.35
         ):
+            self.motion_state = None
             self.previous_action = [0.0] * 4
             self.heading_history = [0.0] * self.heading_frames
             self.older_evidence = [0.0] * self.history_size
@@ -122,8 +163,14 @@ class Predictor(Navigation):
             y = self.infer(policy_rgb, ids, ctx)
             done = bool(y[3] > 0)
             if plan and not done and plan.get("heading_valid", True):
-                keys = [key for key, logit in zip("WASD", y[6:10]) if logit > 0]
                 yaw = float(np.clip(y[10], -1, 1) * 10.32)
+                keys = (
+                    self.motion_keys(near, far, yaw)
+                    if self.motion is not None
+                    else [key for key, logit in zip("WASD", y[6:10]) if logit > 0]
+                )
+        if not keys:
+            self.motion_state = None
         self.previous_action = [0.0] * 4
         if pair and not done:
             self.older_evidence = (pair[6:] + self.older_evidence)[: self.history_size]
