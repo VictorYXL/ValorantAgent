@@ -49,6 +49,8 @@ def run(args):
     if args.steps < 1:
         raise ValueError("Expected positive step count")
     torch.set_num_threads(1)
+    if args.deterministic:
+        torch.use_deterministic_algorithms(True)
     torch.manual_seed(args.seed)
     torch.backends.cudnn.allow_tf32 = True
     with np.load(args.backgrounds, allow_pickle=False) as data:
@@ -174,4 +176,5 @@ if __name__ == "__main__":
     parser.add_argument("--fold", type=int, default=0)
     parser.add_argument("--seed", type=int, default=120)
     parser.add_argument("--steps", type=int, default=3000)
+    parser.add_argument("--deterministic", action="store_true")
     run(parser.parse_args())

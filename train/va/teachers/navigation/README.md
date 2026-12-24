@@ -99,3 +99,9 @@ to the evaluated candidate. Calibrate on grouped out-of-fold predictions
 when changing training data or architecture. Compare relative turn errors,
 rejections, movement interruptions and arrival decisions on held-out traces.
 Validate closed-loop performance separately.
+
+For repeatable segmentation runs, set CUBLAS_WORKSPACE_CONFIG=:4096:8 in
+the environment before starting Python and pass --deterministic to
+train_segment. Keep the seed, input ordering, hardware and software stack
+fixed. This option can slow training and raises an error when deterministic
+kernels are unavailable. It does not reproduce prior nondeterministic runs.
