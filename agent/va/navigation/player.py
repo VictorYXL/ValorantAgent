@@ -38,6 +38,7 @@ class PlayerLocator:
     def reset(self):
         if self.orientation is not None:
             self.orientation.reset()
+        self.memory_pose = None
         self.heading_log = None
         self.previous = None
         self.bearing = None
@@ -95,7 +96,17 @@ class PlayerLocator:
         if self.perception is not None:
             winner = score.argmax()
             crop = uv[winner]
-            if self.refine_bearing_crop:
+            if hasattr(self.model, "refine"):
+                # Existing spatial memories were indexed with the heatmap estimate.
+                self.memory_pose = replace(anchor, x=float(position.real), y=float(position.imag))
+                col, row = int(crop.real), int(crop.imag)
+                patch = np.pad(image, ((16, 16), (16, 16), (0, 0)))[
+                    row : row + 32, col : col + 32
+                ]
+                delta = self.model.refine(torch.from_numpy(patch[None]).to(self.device))
+                crop += complex(*delta[0].tolist())
+                position = complex(anchor.x, anchor.y) + (crop - complex(*center)) * rotation
+            elif self.refine_bearing_crop:
                 # Refine only the orientation patch, preserving the pose used for arrival.
                 u, v = x[winner], y[winner]
                 left, top = max(0, u - 5), max(0, v - 5)

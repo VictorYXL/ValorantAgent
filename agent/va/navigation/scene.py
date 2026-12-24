@@ -147,7 +147,8 @@ class ScenePolicy:
             return blank
         if hasattr(self, "banks"):
             self.select_memory()
-        p = self.nav.pose
+        pose = self.nav.pose
+        p = getattr(getattr(self.nav, "player", None), "memory_pose", None) or pose
         sq = ((self.xy - [p.x, p.y]) ** 2).sum(1)
         nearest = np.minimum.reduceat(sq, self.offsets)
         density = (
@@ -175,7 +176,7 @@ class ScenePolicy:
                 score=float(fused[k] / fused.sum()),
                 spatial=float(spatial[k]),
                 visual=float(visual[k]),
-                pose=[float(p.x), float(p.y)],
+                pose=[float(pose.x), float(pose.y)],
             )
         if self.arrival is not None:
             done = self.arrival.step([p.x, p.y], visual, k, spatial)
@@ -187,6 +188,6 @@ class ScenePolicy:
             done=done,
             spatial=float(spatial[k]),
             visual=float(visual[k]),
-            pose=[float(p.x), float(p.y)],
+            pose=[float(pose.x), float(pose.y)],
             **self.actor.step(None if done else plan),
         )
