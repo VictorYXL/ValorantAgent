@@ -133,3 +133,21 @@ column must equal 2 on both training and validation rows. A teacher chosen
 by the individual row's fold may have seen the outer validation recordings.
 Raw labels need no extra columns. The check relies on declared metadata
 and cannot verify the provenance of unmarked inputs.
+
+## Recurrent movement training
+
+Run both stages from the repository root with CUDA PyTorch. Supply a unified
+base package with four action history features. Keep all weights outside Git.
+The e7 run used the e6 base and a pretrained GRU checkpoint. Omit `--init`
+to start from random weights. This changes the training run.
+
+```sh
+python -m train.va.teachers.navigation.motion /path/to/teacher.pt --init /path/to/init.pt
+python -m train.va.student.motion /path/to/base /path/to/new-package --teacher /path/to/teacher.pt
+```
+
+The teacher trains for 450 epochs with randomized contacts, action delays
+and position noise. The student trains for 700 epochs against teacher
+directions in the base policy's action frame. Use `--epochs 1` on each
+command for a smoke test. Use fresh output paths. The resulting package
+requires a launcher that supports `unified_motion_v1`.
