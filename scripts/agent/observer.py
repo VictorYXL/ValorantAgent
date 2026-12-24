@@ -1,6 +1,5 @@
 import sys
 
-import hashlib
 import os
 import re
 import json
@@ -37,7 +36,7 @@ MODEL_DIR = Path(os.getenv("VA_MODEL_DIR", ROOT / "models" / "va"))
 from utils import task_codec as codec
 from agent.capture.recording import recorder
 
-from agent.va.model_catalog import discover, read_package
+from agent.va.model_catalog import discover, package_checksums, read_package
 
 TASK_LIST_DIR = Path(os.getenv("VA_TASK_LIST_DIR", ROOT / "data" / "va_task_lists"))
 if not MODEL_DIR.is_dir():
@@ -52,7 +51,7 @@ VERSION = AVAILABLE[0]
 PACKAGE = PACKAGES[VERSION]
 MODEL = PACKAGE.path
 GOALS = PACKAGE.goals
-SHA = None
+SHA = PACKAGE_SHA = None
 HOST = "127.0.0.1:8765"
 if os.name == "nt":
     from agent.capture.window import u, game
@@ -115,11 +114,12 @@ state = dict(
 
 
 def select_model(name):
-    global VERSION, MODEL, SHA, GOALS, PACKAGE
+    global VERSION, MODEL, SHA, PACKAGE_SHA, GOALS, PACKAGE
     package = PACKAGES[name]
-    VERSION, MODEL, SHA, GOALS, PACKAGE = (
+    VERSION, MODEL, SHA, PACKAGE_SHA, GOALS, PACKAGE = (
         name,
         package.path,
+        None,
         None,
         package.goals,
         package,
@@ -266,12 +266,11 @@ def edit_queue(change):
 
 
 def load():
-    global infer, SHA
+    global infer, SHA, PACKAGE_SHA
     try:
         if read_package(MODEL) != PACKAGE:
             raise ValueError("Package changed, refresh the list")
-        with (MODEL / "policy.pt").open("rb") as f:
-            SHA = hashlib.file_digest(f, "sha256").hexdigest()
+        SHA, PACKAGE_SHA = package_checksums(MODEL)
         if PACKAGE.expected is not None and SHA != PACKAGE.expected:
             raise ValueError("Model checksum mismatch")
         from agent.runtime import prepare
@@ -407,6 +406,7 @@ def handle(key, hwnd):
             device=f"Pico {PICO_PORT}",
             pico_port=PICO_PORT,
             policy_sha256=SHA,
+            package_sha256=PACKAGE_SHA,
             goal=goal,
             goal_ids=ids,
             loop_timeout_s=state["loop_timeout_s"],

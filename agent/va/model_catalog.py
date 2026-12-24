@@ -1,5 +1,6 @@
 """Model packages contain data only. Protocols are implemented by the launcher."""
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +38,17 @@ class Package:
     @property
     def choices(self):
         return [codec.decode(row) for row in self.goals.values()]
+
+
+def package_checksums(path):
+    """Identify the policy and its companion assets independently of install path."""
+    files = {}
+    for asset in path.iterdir():
+        if asset.suffix.lower() in {".pt", ".json", ".npz", ".png"} and asset.is_file():
+            with asset.open("rb") as stream:
+                files[asset.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    manifest = json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
+    return files["policy.pt"], hashlib.sha256(manifest).hexdigest()
 
 
 def read_package(path):
