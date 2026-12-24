@@ -82,13 +82,13 @@ automatically load this experimental checkpoint.
 
 ### Unified student
 
-The following command fine-tunes a compatible v0.4_e5 student with a v0.1
+The following command fine-tunes a compatible v0.4_e1 student with a v0.1
 purchase teacher. It retains a frozen copy of the initial motion head for
 distillation on sampled directions and action histories. It reuses the
 student encoder, arrival model and spatial assets.
 
 ```sh
-python -m train.va.student.fit ../models/va/v0.4_e5 ../models/va/v0.1 \
+python -m train.va.student.fit ../models/va/v0.4_e1 ../models/va/v0.1 \
   ../data/purchases/train.json ../others/student-candidate --steps 1000
 ```
 
@@ -112,3 +112,22 @@ The output includes the updated TorchScript policy, model checksum and
 inherited assets. Evaluate on separate recordings before deployment.
 This is a fine-tuning workflow. Rebuilding all historical teachers and
 assets from scratch is outside its scope.
+
+### Merge compatible action heads
+
+Use this optional export step when two unified students share their encoder,
+goal vocabulary, embeddings and all policy weights outside the action MLP.
+For example, transfer the two pointer coordinate outputs from a student
+trained with the shared layers frozen.
+
+```sh
+python -m train.va.student.merge ../models/va/v0.4_e4 ../others/head-only-student \
+  ../others/merged-student --rows 4 5
+```
+
+Rows are zero-based. The first package supplies the other outputs and all
+navigation assets. The exporter combines both MLPs into one wider network
+and checks its outputs after serialization. Each merge adds hidden units.
+The standard fine-tuning command above can also change shared layers, so
+its output may fail the compatibility checks. Validate the merged package
+on separate recordings before deployment.
