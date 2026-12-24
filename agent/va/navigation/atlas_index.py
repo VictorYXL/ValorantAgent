@@ -13,6 +13,7 @@ class AtlasIndex:
             raise ValueError("At least one atlas is required")
         self.references = {key: CenteredLocator(data) for key, data in atlases.items()}
 
+    retry_channel_spread_limit = None
     parallel_features = False
     retry_hint = False
     _pool = None
@@ -46,7 +47,9 @@ class AtlasIndex:
                         descriptors=extractor.descriptors,
                     )
                     self._secondary = CenteredLocator(ref)
-                    self._secondary.channel_spread_limit = extractor.channel_spread_limit
+                    self._secondary.channel_spread_limit = (
+                        self.retry_channel_spread_limit or extractor.channel_spread_limit
+                    )
                     self._secondary.cutoff = 95
                     self._pool = ThreadPoolExecutor(1, thread_name_prefix="atlas")
                 job = self._pool.submit(self._secondary.features, image, extractor.mask)
@@ -63,13 +66,14 @@ class AtlasIndex:
         for cutoff in (80, 95):
             extractor.cutoff = cutoff
             self.retry_hint = cutoff == 95
+            limit = self.retry_channel_spread_limit if self.retry_hint else None
             if self.retry_hint and job is not None:
                 try:
                     points, descriptors = job.result()
                 except (RuntimeError, cv2.error):
-                    points, descriptors = extractor.features(image, extractor.mask)
+                    points, descriptors = extractor.features(image, extractor.mask, limit)
             else:
-                points, descriptors = extractor.features(image, extractor.mask)
+                points, descriptors = extractor.features(image, extractor.mask, limit)
             if descriptors is None:
                 continue
             found = None
