@@ -18,13 +18,15 @@ Use Python 3.12. Put each complete, trusted model package under
 together, including the policy, goals, manifest and navigation assets.
 
 Run `scripts\agent\start.cmd` from the checkout. The launcher uses the
-interpreter in `VA_PYTHON` if set, then the existing sibling
-`.venv-gamescaling` environment, then `uv run --locked` or Python on PATH.
-For a new environment install uv and run the following in PowerShell.
+interpreter in `VA_PYTHON` if set, then the repository's `.venv`, then
+`uv run --locked` or Python on PATH. For an NVIDIA system with a CUDA 13.0
+compatible driver, run these commands from the repository in PowerShell.
+Use the same two installation commands when refreshing this environment
+to keep the CUDA build of PyTorch.
 
 ```powershell
-uv sync --locked --python 3.12
-$env:VA_PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
+uv sync --locked --python 3.12 --no-install-package torch --inexact
+uv pip install --python .venv\Scripts\python.exe "torch==2.14.1+cu130" --index-url https://download.pytorch.org/whl/cu130
 $env:VA_PICO_PORT = "COM4"
 .\scripts\agent\start.cmd
 ```

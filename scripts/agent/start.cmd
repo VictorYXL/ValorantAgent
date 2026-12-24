@@ -3,8 +3,8 @@ setlocal
 cd /d "%~dp0..\.."
 if defined VA_PYTHON (
     "%VA_PYTHON%" -X utf8 scripts\agent\observer.py
-) else if exist "..\.venv-gamescaling\Scripts\python.exe" (
-    "..\.venv-gamescaling\Scripts\python.exe" -X utf8 scripts\agent\observer.py
+) else if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -X utf8 scripts\agent\observer.py
 ) else (
     where uv >nul 2>&1
     if errorlevel 1 (
