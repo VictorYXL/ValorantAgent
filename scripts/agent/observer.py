@@ -619,7 +619,7 @@ if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
     if os.name == "nt":
         threading.Thread(target=monitor, daemon=True).start()
-    print("VA console http://" + HOST, flush=True)
+    print("Valorant Agent Console  http://" + HOST, flush=True)
     if os.environ.get("VA_NO_BROWSER") != "1":
         webbrowser.open("http://" + HOST)
     try:

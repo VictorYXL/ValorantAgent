@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FramePilot VA</title>
+<title>Valorant Agent</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--accent:#6ce6cb;--line:#303e50;--muted:#a8b9ce}
@@ -68,12 +68,26 @@ pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 Consolas
 #progress{font-weight:400;margin-left:8px}
 .record{margin:12px 0 0}
 option:disabled,select:disabled{color:#85909e}
+fieldset{margin:0 0 14px;padding:0 0 14px;border:0;border-bottom:1px solid var(--line);min-width:0}
+legend{padding:0;color:var(--muted)}
+.mode{display:flex;align-items:center;gap:9px;margin-top:9px;color:var(--accent)}
+.mode input{flex:none}
+.mode span{margin-left:auto;font-size:12px}
+.mode:has(:disabled){color:#8a99ad;cursor:not-allowed}
+label[for=model]{margin-bottom:6px}
 </style>
-<header><h1>FramePilot VA</h1><div class="keys"><kbd>F8</kbd> 执行下一项　<kbd>F9</kbd> 跳过当前项　<kbd>F12</kbd> 结束实验</div></header>
+<header><h1>Valorant Agent</h1><div class="keys"><kbd>F8</kbd> 开始 / 执行下一项　<kbd>F9</kbd> 跳过当前项　<kbd>F12</kbd> 结束实验</div></header>
 <main>
 <div class="column">
-<section><div class="bar"><h2>模型</h2><small>Pico · {{PICO_PORT}}</small></div>
-<div class="model"><select id="model" aria-label="模型"></select><button id="load" disabled>加载模型</button></div>
+<section><div class="bar"><h2>智能体配置</h2><small>Pico · {{PICO_PORT}}</small></div>
+<fieldset>
+<legend>决策模式</legend>
+<label class="mode"><input type="radio" name="decision" value="local" disabled>本地 VLM<span>选择本地模型 · 暂未开放</span></label>
+<label class="mode"><input type="radio" name="decision" value="remote" disabled>远程 VLM<span>URL 与 API 密钥 · 暂未开放</span></label>
+<label class="mode"><input type="radio" name="decision" value="preset" checked>预设任务<span>按 F8 逐项执行</span></label>
+</fieldset>
+<label for="model">执行模型 VA</label>
+<div class="model"><select id="model" aria-label="执行模型 VA"></select><button id="load" disabled>加载模型</button></div>
 <small id="switchHint"></small></section>
 <section><div class="bar"><h2>任务与参数</h2><small id="focus"></small></div>
 <small>灰色选项表示当前模型不支持该任务、组合或列表。</small>
@@ -291,7 +305,7 @@ function show(s){
  const available=typeof s.record_enabled==='boolean'
  el('record').disabled=!available||s.ending||s.running
  el('record').checked=s.record_enabled!==false
- el('video').textContent=!available?'重启 FramePilot VA 后可切换录像':!s.record_enabled?'仅保存任务日志':(s.recording.active?'🔴 ':'')+s.recording.text
+ el('video').textContent=!available?'重启 Valorant Agent 后可切换录像':!s.record_enabled?'仅保存任务日志':(s.recording.active?'🔴 ':'')+s.recording.text
  const folder=s.recording?.folder||''
  el('directory').hidden=!folder
  if(el('folder').textContent!==folder)el('folder').textContent=folder
@@ -371,7 +385,7 @@ async function init(){
      request(el('record').checked?'/record-on':'/record-off')
    }
    setInterval(()=>request(),400)
- }catch(e){el('status').textContent='请重启 FramePilot VA 服务 · '+e}
+ }catch(e){el('status').textContent='请重启 Valorant Agent 服务 · '+e}
 }
 init()
 </script></html>

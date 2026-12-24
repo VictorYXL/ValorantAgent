@@ -114,7 +114,7 @@ wheels = [
 ]
 
 [[package]]
-name = "framepilot"
+name = "valorant-agent"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

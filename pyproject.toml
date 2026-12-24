@@ -1,5 +1,5 @@
 [project]
-name = "framepilot"
+name = "valorant-agent"
 version = "0.1.0"
 description = "Train visual policies and run the VA task console."
 requires-python = ">=3.12,<3.14"

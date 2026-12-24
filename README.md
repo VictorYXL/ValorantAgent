@@ -1,6 +1,6 @@
-# FramePilot
+# Valorant Agent
 
-FramePilot trains visual policies and runs a local VA console for authorized
+Valorant Agent trains visual policies and runs the local Valorant Agent Console for authorized
 single-player testing. Keep recordings, annotations, checkpoints and output
 packages outside this checkout.
 
@@ -8,10 +8,10 @@ packages outside this checkout.
 | --- | --- |
 | `train/` | Navigation bearing training, relative-turn evaluation and unified student fine-tuning |
 | `agent/` | VA package loading, inference, capture, recording and Pico execution |
-| `scripts/` | Local task console, task editor and launchers |
+| `scripts/` | Valorant Agent Console, task editor and launchers |
 | `utils/` | Shared goal vocabulary, validation and action formats |
 
-## Windows console
+## Valorant Agent Console on Windows
 
 Use Python 3.12. Put each complete, trusted model package under
 `../models/va/<version>/` relative to the repository. Keep the package files
