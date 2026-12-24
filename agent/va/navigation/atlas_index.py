@@ -1,0 +1,90 @@
+"""Frame-local registration against a collection of landmark datasets."""
+
+from concurrent.futures import ThreadPoolExecutor
+import cv2
+import numpy as np
+
+from .minimap_pose import CenteredLocator
+
+
+class AtlasIndex:
+    def __init__(self, atlases):
+        if not atlases:
+            raise ValueError("At least one atlas is required")
+        self.references = {key: CenteredLocator(data) for key, data in atlases.items()}
+
+    parallel_features = False
+    retry_hint = False
+    _pool = None
+    _secondary = None
+
+    def close(self):
+        self.retry_hint = False
+        if self._pool is not None:
+            self._pool.shutdown(wait=True, cancel_futures=True)
+            self._pool = None
+            self._secondary = None
+
+    def locate(self, minimap_bgr):
+        """Return (atlas key, pose), or None for missing or ambiguous evidence."""
+        self.ambiguous = False
+        if minimap_bgr is None:
+            return None
+        if minimap_bgr.shape != (384, 384, 3) or minimap_bgr.dtype != np.uint8:
+            raise ValueError("Expected 384x384 BGR uint8")
+        image = minimap_bgr.copy()
+        image[:56] = 0
+        extractor = next(iter(self.references.values()))
+        job = None
+        if self.parallel_features and self.retry_hint:
+            try:
+                if self._pool is None:
+                    # A worker owns its SIFT instance. Never mutate the primary cutoff there.
+                    ref = dict(
+                        shape=extractor.shape,
+                        points=extractor.points,
+                        descriptors=extractor.descriptors,
+                    )
+                    self._secondary = CenteredLocator(ref)
+                    self._secondary.cutoff = 95
+                    self._pool = ThreadPoolExecutor(1, thread_name_prefix="atlas")
+                job = self._pool.submit(self._secondary.features, image, extractor.mask)
+            except (RuntimeError, cv2.error):
+                self.close()
+        self.retry_hint = False
+        try:
+            return self._match(image, extractor, job)
+        finally:
+            if job is not None:
+                job.cancel()
+
+    def _match(self, image, extractor, job):
+        for cutoff in (80, 95):
+            extractor.cutoff = cutoff
+            self.retry_hint = cutoff == 95
+            if self.retry_hint and job is not None:
+                try:
+                    points, descriptors = job.result()
+                except (RuntimeError, cv2.error):
+                    points, descriptors = extractor.features(image, extractor.mask)
+            else:
+                points, descriptors = extractor.features(image, extractor.mask)
+            if descriptors is None:
+                continue
+            found = None
+            for key, reference in self.references.items():
+                matches = reference.matcher.knnMatch(
+                    descriptors, reference.descriptors, k=2
+                )
+                pose = reference.fit(points, matches, 0.8, 10) or reference.fit(
+                    points, matches, 0.86, 7
+                )
+                if pose is None:
+                    continue
+                if found is not None:
+                    self.ambiguous = True
+                    return None
+                found = key, pose
+            if found is not None:
+                return found
+        return None

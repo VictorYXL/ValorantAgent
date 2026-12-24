@@ -1,178 +1,99 @@
 # FramePilot
 
-For current VA testing on Windows, use `tools/test_va/test_va.cmd` from the workspace root. The RP2040 Pico sends keyboard and mouse events. The range demos below are separate historical examples.
+FramePilot trains visual policies and runs a local VA console for authorized
+single-player testing. Keep recordings, annotations, checkpoints and output
+packages outside this checkout.
 
-FramePilot contains the core training, evaluation, capture and policy code.
-See [OpenP2P training and evaluation](open_p2p/README.md) for model workflows.
-The workspace keeps model weights, reusable tools and temporary experiments
-outside this checkout. Run the client commands below from the checkout.
+| Directory | Contents |
+| --- | --- |
+| `train/` | Navigation bearing training, relative-turn evaluation and unified student fine-tuning |
+| `agent/` | VA package loading, inference, capture, recording and Pico execution |
+| `scripts/` | Local task console, queue presets and launchers |
+| `utils/` | Shared goal vocabulary, validation and action formats |
 
-## Run
+## Windows console
 
-In a vLLM runtime with GPU support, load the checkpoint once. For example, from
-the repository root in PowerShell:
+Use Python 3.12. Put each complete, trusted model package under
+`../models/va/<version>/` relative to the repository. Keep the package files
+together, including the policy, goals, manifest and navigation assets.
 
-```powershell
-vllm serve ..\models\GameScaling-0.8B-S3 --served-model-name gamescaling --host 127.0.0.1 --port 8000 --dtype bfloat16 --max-model-len 8192 --max-num-seqs 1
-```
-
-Use the checkpoint's own chat template and do not enable a reasoning parser.
-The client has separate dependencies and does not require PyTorch or a GPU.
-From another terminal in the repository root:
-
-```powershell
-uv run --python 3.12 python src\replay.py path\to\gameplay.mp4
-```
-
-The default endpoint is `http://127.0.0.1:8000/v1`. To use another trusted
-server, set `FRAMEPILOT_BASE_URL`; sampled images are sent to that endpoint.
-
-### Optional GitHub Copilot client
-
-Select `--provider github-copilot --model MODEL_ID` in either replay or live
-mode. Use a vision-capable model available to your Copilot account. Authenticate
-with the SDK-supported `COPILOT_GITHUB_TOKEN` environment variable or an
-existing supported CLI login. FramePilot does not read other projects' token caches.
+Run `scripts\agent\start.cmd` from the checkout. The launcher uses the
+interpreter in `VA_PYTHON` if set, then the existing sibling
+`.venv-gamescaling` environment, then `uv run --locked` or Python on PATH.
+For a new environment install uv and run the following in PowerShell.
 
 ```powershell
-uv run --extra copilot python src\live.py --window "VALORANT" --steps 1 --provider github-copilot --model MODEL_ID
+uv sync --locked --python 3.12
+$env:VA_PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
+$env:VA_PICO_PORT = "COM4"
+.\scripts\agent\start.cmd
 ```
 
-This explicitly sends the sampled JPEG and action prompt to GitHub Copilot;
-use only images approved for that service. Each frame is a separate model call
-and may consume credits. No tools are requested and no previous frames are
-included. The response is parsed with the same action parser as vLLM. The
-default provider remains vLLM and does not require the Copilot SDK.
+Set `VA_MODEL_DIR` to override the directory containing the packages.
+Use a compatible CUDA build of PyTorch for GPU inference. The console
+opens at http://127.0.0.1:8765. Select a model, edit or import the task
+queue and load the model. The web queue supplies the high-level commands.
+Local and remote VLM providers are not included.
 
-Both providers currently emit GameScaling text. In live mode,
-`GameScalingPolicy.act(jpeg, window_size)` converts it into an `ActionChunk`:
-each step has a duration in microseconds, held keys/buttons, relative mouse
-units, and scroll notches. The policy spreads the predicted mouse total over
-six steps using the original window size (not the resized model image) and
-places scroll in the first step. Preview prints these steps; the executor
-plays them as supplied. Replay logs retain the original per-mille predictions.
+Connect a Pico with the matching GameSkill firmware before execution.
+The serial transport and frame encoder are included. Check the active
+game window and stop controls before sending input.
 
-## Replay artifacts
+- F8 executes the next task while the game is focused.
+- F9 skips the current task.
+- F12 ends the session, stops recording and unloads the model.
 
-`gameplay.actions.jsonl` is written beside the video. Every 200 ms of video
-time, the client selects the latest presented frame and requests one action
-chunk. Timestamps are integer microseconds relative to the first presented
-frame, not capture-clock timestamps. The last prediction may extend past EOF.
-Each line includes the decision interval, frame index and timestamp, raw model
-reply, parsed mouse motion (per mille), scroll notches, six groups of held keys,
-and request latency in milliseconds. Malformed replies have a null action and
-a parse error, not a fabricated no-op. Interrupted runs leave `.jsonl.partial`;
-only a completed replay replaces the final output.
+The default recording directory is `../others/experiments/va/<version>/`.
+On Linux, run `python scripts/agent/observer.py` to inspect the console and
+load models without Windows hotkeys, capture or device execution.
+Set `VA_NO_BROWSER=1` for headless use.
 
-## Live Windows window
+## Linux training
 
-On Windows 10/11, use the exact title of a restored window. Start with a
-snapshot; this does not contact the model or send input:
+From the repository root run `uv sync --locked --python 3.12 --extra train`
+and activate the environment with `source .venv/bin/activate`. Use new
+output paths for each run. Keep held-out recordings and related sessions
+out of training inputs.
 
-```powershell
-uv run python src\live.py --window "VALORANT" --snapshot window.png
-uv run python src\live.py --window "VALORANT" --steps 3
+### Bearing network
+
+```sh
+bash scripts/train/bearing.sh RECORDINGS ANNOTATIONS.csv OUTPUT --fold 0
 ```
 
-The second command captures the selected HWND using Windows Graphics Capture,
-calls the local endpoint and prints predictions without acting. Each decision
-waits up to five seconds for a newly delivered frame; there is no queued-frame
-or full-desktop fallback. Check the snapshot against the actual game view
-before enabling input.
+See the [annotation schema and evaluation commands](train/va/teachers/navigation/README.md).
+The result is a component checkpoint. Existing VA packages do not
+automatically load this experimental checkpoint.
 
-For GameScaling in the practice range, add `--practice-range` to live preview
-or execution. This uses the upstream system-prompt template with VALORANT range
-rules, five prior frame/action pairs (without past reasoning), reasoning enabled
-via `<think>` prefill, a 2048-token output budget, 854x480 frames, and temperature 1.
-The model remains GameScaling-0.8B-S3. Idle predictions remain valid;
-increased activity is not a measure of aiming quality. Replay defaults stay
-unchanged.
+### Unified student
 
-The unmodified template in `src\llm_client\prompts\gamescaling_system.txt` is from
-[THUSI-Lab/GameScaling](https://github.com/THUSI-Lab/GameScaling/tree/2ceefe807531bb3b9b8059a3f9e49e4949f5ea25),
-under Apache-2.0 (license included beside the template). Only its game-name,
-rules and key-binding placeholders are filled at runtime. This aligns the
-inference settings, not the game environment or paused-clock evaluation.
-Recorded runs include `config.json` with the full prompt and settings, plus
-completion usage and finish reason in the trace. Invalid or unsupported actions
-are reported and not kept as executed history.
+The following command fine-tunes a compatible v0.4_e5 student with a v0.1
+purchase teacher. It retains a frozen copy of the initial motion head for
+distillation on sampled directions and action histories. It reuses the
+student encoder, arrival model and spatial assets.
 
-Only for an application you are authorized to control, add `--execute --port COM4`
-to send input through Pico. You have five seconds to focus the target. Hold
-F12 or switch away to stop before further input; held keys/buttons are
-released after each 200 ms chunk. Unsupported keys abort the chunk. A relative
-mouse unit is not a calibrated camera angle; Windows settings and the target
-application affect the result. Input is not guaranteed to be accepted by a
-game. Do not interact with other windows while running this mode.
-
-### Pico executor
-
-For an authorized local test, use `scripts\play_range.cmd` (an alias for
-`scripts\play_range_pico.cmd`) from the repository root
-in an administrator terminal if the game runs elevated. The live runner retains
-its input-integrity preflight.
-It uses the already-installed partner SDK at
-`..\tools\partner\va-input-sim-for-rd`, the existing board firmware, and data port `COM4`.
-Close other serial tools before starting. The local model must already be running.
-The Script2Play launcher waits five seconds, then controls for 30 seconds. Focus
-VALORANT during the countdown. Focus loss does not stop the run; keep the game
-focused throughout. At the deadline, no new actions are sent and an active Pico
-chunk is interrupted with input release. The run prints the location of frames
-and raw predictions.
-
-The equivalent live options are `--execute --practice-range --ready-key
---port COM4 --duration 30`; use `--pico-sdk PATH` for another SDK location.
-`--duration` and `--steps` are mutually exclusive. The range prompt asks the model
-to aim at a robot's head before firing; this is guidance, not an aiming guarantee.
-Pico is the only executor, including for direct `src\live.py` calls.
-Execution requires `--port`; preview never opens the serial port.
-The adapter checks PONG, requires acknowledgements, releases inputs after each
-chunk and on exit, and never retries motion or falls back to Windows input.
-The supplied firmware has no scroll command: an entire prediction containing
-scroll is logged as unsupported and skipped, not partially executed.
-If serial communication fails, release cannot be guaranteed; disconnect the
-board if input remains held. No firmware or USB identity changes are made.
-
-`scripts\play_range_pico.cmd` runs `src\script2play_live.py` and requires the local
-`script2play` server. It uses the current game window and records a trace.
-The mouse conversion is calibrated from the observed 60-count Pico movement
-and capped at 127 counts per 50-ms report. This is a local calibration, not a
-general guarantee for other sensitivities or resolutions.
-
-## Script2Play screenshot trial (read-only)
-
-`src\script2play_probe.py` evaluates saved screenshots without opening a serial
-port or importing an input executor. It uses Script2Play's brief prompt,
-832-pixel-wide bicubic JPEGs (quality 88), one image without history, no thinking,
-temperature 0.8, top-p 0.99 and a 48-token budget. Stop token IDs come from the
-downloaded checkpoint. Invalid or truncated responses are logged as errors,
-never replaced with idle actions.
-
-The reference request is documented in
-[Script2Play inference](https://github.com/AssetTool-Labs/script2play-inference/tree/36b740d36e68b27670f31285fd699f354dedcac5).
-The default prompt label/task are adapted to VALORANT. For the reference Doom
-label, pass `--game-label "Roblox doom"` and a task beginning with
-`Control the Doom player to complete the task:`.
-
-Download `GameIntelligenceLab/Script2Play-4B` revision
-`0e71811b045e0cbf9c4a0b2cbeb141ed25f91e63` into `..\models\Script2Play-4B`.
-After stopping the existing inference server, run `scripts\serve_script2play.cmd`.
-The server binds only to localhost port 8000 and uses the existing sibling
-`.venv-gamescaling` environment. Do not run both model servers at once.
-The launcher disables FlashInfer sampling on Windows and profiles one
-832-by-480 image with video disabled, avoiding an unnecessary large video warmup.
-`scripts\serve_gamescaling.cmd` restores the previous model after stopping Script2Play.
-
-```powershell
-.\.venv\Scripts\python.exe src\script2play_probe.py path\to\frame.png --repeat 3 --out path\to\script2play-check
+```sh
+python -m train.va.student.fit ../models/va/v0.4_e5 ../models/va/v0.1 \
+  ../data/purchases/train.json ../others/student-candidate --steps 1000
 ```
 
-The new output directory contains the exact input JPEGs, prompt/request settings,
-raw responses, usage, latency and parsed actions. Script2Play predicts **four
-50-ms groups**, not GameScaling's six groups. Its mouse values use a reference
-gain of **0.15 view degrees per model unit**, not screen per-mille or calibrated
-Pico counts. The probe does not execute them or claim a hit based on a fire prediction.
+Supply an explicit training-only JSON array of purchase annotations. Each
+record needs a clip basename, ordered package item names, event times and
+one click per item. All times are integer microseconds in the video timebase.
+The first and last entries of `times` mark opening and closing the shop.
 
-The current model card does not state a license and the repository has no license
-file. Public download availability is not confirmation of commercial or
-distillation permission; verify those terms with the authors before such use.
+```json
+[{"name":"clip01","items":["幻影"],"times":[1000000,1200000,1500000],"clicks":[1200000]}]
+```
+
+Place each matching `<name>.npz` next to the manifest. Include RGB uint8
+frames `rgb[N,H,W,3]`, presentation timestamps `frame_us[N]`, observation
+timestamps `times[M]` and integer frame indices `idx[M,K]`. The last column
+selects the current frame. Observations using future frames are skipped.
+The trainer queries the teacher with encoded purchase histories. These
+predictions are supervision, not evidence that a transaction completed.
+
+The output includes the updated TorchScript policy, model checksum and
+inherited assets. Evaluate on separate recordings before deployment.
+This is a fine-tuning workflow. Rebuilding all historical teachers and
+assets from scratch is outside its scope.

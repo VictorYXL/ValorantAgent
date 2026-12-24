@@ -1,0 +1,149 @@
+{
+  "format": "test_va.queue.v1",
+  "tasks": [
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_art"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_link"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_tower"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_main"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_garden"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_lobby"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_attacker_side_spawn"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_cave"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_fountain"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_trophy"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_link"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_site"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_bottom"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_top"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_main"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_bend"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_lobby"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_window"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_site"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_defender_side_spawn"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_tiles"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_drop"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_hall"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_gym"
+      }
+    }
+  ]
+}

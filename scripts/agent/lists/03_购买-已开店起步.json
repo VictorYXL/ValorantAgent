@@ -1,0 +1,33 @@
+{
+  "format": "test_va.queue.v1",
+  "tasks": [
+    {
+      "task_id": "buy",
+      "params": {
+        "item_id": "轻型护甲",
+        "recipient": "self"
+      }
+    },
+    {
+      "task_id": "buy",
+      "params": {
+        "item_id": "追猎",
+        "recipient": "self"
+      }
+    },
+    {
+      "task_id": "buy",
+      "params": {
+        "item_id": "幻影",
+        "recipient": "self"
+      }
+    },
+    {
+      "task_id": "buy",
+      "params": {
+        "item_id": "正义",
+        "recipient": "self"
+      }
+    }
+  ]
+}

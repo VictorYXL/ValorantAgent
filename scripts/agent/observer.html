@@ -1,0 +1,377 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FramePilot VA</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#6ce6cb;--line:#303e50;--muted:#a8b9ce}
+body{margin:0 auto;max-width:1500px;padding:clamp(16px,3vh,34px) 22px;background:#0e141d;color:#eff5fb;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+header,.bar,.model{display:flex;align-items:center;gap:12px}
+header,.bar{justify-content:space-between;flex-wrap:wrap}
+header{margin-bottom:22px}
+h1,h2{margin:0;font-weight:600}
+h1{font-size:24px;letter-spacing:-.6px}
+h2{font-size:16px}
+small,.keys,label{color:var(--muted);font-size:14px}
+kbd,header small{background:#192431;border:1px solid var(--line);padding:4px 9px;border-radius:6px;font:13px Consolas,monospace}
+kbd{color:#edf5ff;margin:0 5px}
+main,.column{display:grid;gap:14px;min-width:0}
+main{grid-template-columns:minmax(0, .94fr) minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+section{background:#18222f;border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0}
+.bar{margin-bottom:14px}
+.queue-actions{display:flex;gap:8px;margin-left:auto}
+#clear:enabled{color:#ffb6aa}
+#fileStatus:not(:empty){display:block;margin-top:10px}
+label[hidden]{display:none}label{display:block;min-width:0}
+.model select{flex:1;min-width:0;margin:0}
+#params label,#basket label{margin-top:14px}#basket{margin-top:15px}
+select,button,pre{border-radius:9px;border:1px solid #394b60;background:#101823;color:inherit;font:inherit;padding:9px 11px}
+select{display:block;width:100%;margin-top:6px;color:#eef4fc;text-overflow:ellipsis}
+button{white-space:nowrap;cursor:pointer;background:#233345;font-weight:600}
+button:hover:enabled,select:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#load{background:var(--accent);color:#0c2724;border-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+.record{margin:20px 0;display:flex;align-items:center;gap:9px}
+input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 Consolas,monospace;padding:16px;border-color:#29394c}
+#goal,#status{color:var(--accent)}
+#status{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+#out{min-height:265px;max-height:52vh;overflow:auto}
+#video,#status,#summary{overflow-wrap:anywhere}
+.toggle{display:flex;gap:8px;align-items:center;color:inherit;cursor:pointer}
+@media(max-width:1150px){
+ main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+ .results{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start}
+}
+@media(max-width:740px){
+ main,.results{grid-template-columns:minmax(0,1fr)}
+ body{padding:16px 12px}section{padding:15px}
+}
+#summary{white-space:pre-line;line-height:2}
+#video{margin-top:12px;color:var(--muted)}
+#goal{margin-top:14px}details{margin-top:15px}summary{cursor:pointer;color:var(--muted)}
+#out{min-height:0;margin-top:12px;font-size:13px}
+
+#list{max-height:clamp(280px,60vh,720px);overflow:auto;scrollbar-width:thin}
+.entry{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:7px 6px}
+.entry.active{background:#153b39;border-radius:8px;color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.entry.past{color:var(--muted)}
+.entry span{flex:1;min-width:0;overflow-wrap:anywhere}
+.entry small{min-width:30px;text-align:center;font-variant-numeric:tabular-nums;color:inherit}
+.entry button,.bar button{padding:5px 8px;font-size:13px;background:transparent}
+.entry button{border-color:transparent;color:var(--muted)}
+.entry button:hover:enabled{background:#233345;color:white}
+.entry button:last-child:hover{color:#ffb6aa;border-color:#da8878}
+#add{width:100%;margin-top:14px;background:var(--accent);color:#0c2724}
+#next{overflow-wrap:anywhere;color:var(--accent);font-size:14px;margin:10px 0}
+#meter{display:block;width:100%;height:5px;accent-color:var(--accent);border:0}
+#progress{font-weight:400;margin-left:8px}
+.record{margin:12px 0 0}
+option:disabled,select:disabled{color:#85909e}
+</style>
+<header><h1>FramePilot VA</h1><div class="keys"><kbd>F8</kbd> 执行下一项　<kbd>F9</kbd> 跳过当前项　<kbd>F12</kbd> 结束实验</div></header>
+<main>
+<div class="column">
+<section><div class="bar"><h2>模型</h2><small>Pico · {{PICO_PORT}}</small></div>
+<div class="model"><select id="model" aria-label="模型"></select><button id="load" disabled>加载模型</button></div>
+<small id="switchHint"></small></section>
+<section><div class="bar"><h2>任务与参数</h2><small id="focus"></small></div>
+<small>灰色选项表示当前模型不支持该任务、组合或列表。</small>
+<label>任务<select id="task"></select></label><div id="params"></div>
+<div id="basket" hidden><small>一次开店，按选购顺序提交给模型。主武器、副武器和护甲各限一件。</small>
+<label>第 2 件<select id="second"></select></label>
+<label>第 3 件<select id="third"></select></label></div>
+<pre id="goal">正在读取任务…</pre><button id="add" disabled>加入队列</button><small id="sync"></small></section>
+
+</div>
+<div class="column">
+<section><div class="bar"><h2>任务队列 <small id="progress"></small></h2>
+<div class="queue-actions"><button id="saveTasks" title="保存任务列表" disabled>保存</button><button id="clear" title="清空队列" disabled>清空</button></div></div>
+<div class="model"><select id="taskList" aria-label="内置任务列表"></select><button id="loadList" disabled>加载列表</button></div>
+<small id="fileStatus" role="status"></small>
+<progress id="meter" aria-label="队列进度" value="0" max="1"></progress><div id="next"></div><div id="list"></div></section>
+
+</div><div class="column results">
+<section><div class="bar"><h2>运行状态</h2><span id="status">连接中…</span></div><label id="deadlineRow" hidden>闭环时限（秒） <select id="deadline"><option>6</option><option>12</option><option>24</option><option selected>48</option></select></label><label class="toggle"><input type="checkbox" id="record" checked disabled>自动录像</label><div class="record"><small id="video" style="flex:1"></small></div>
+<div id="directory" hidden style="margin-top:12px">
+<div class="bar"><strong>实验结果目录</strong><button id="copyFolder">复制路径</button></div>
+<div id="folder" style="overflow-wrap:anywhere;user-select:all;margin-top:6px"></div></div></section>
+<section><div class="bar"><h2>最近一次模型输出</h2></div><div id="summary">等待首次执行</div>
+<details id="detail" hidden><summary>查看逐步预测</summary><pre id="out"></pre></details>
+</section>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+el('copyFolder').onclick=async function(){
+ try{
+  await navigator.clipboard.writeText(el('folder').textContent)
+  this.textContent='已复制'
+ }catch{
+  window.getSelection().selectAllChildren(el('folder'))
+  this.textContent='请按 Ctrl+C'
+ }
+ setTimeout(()=>this.textContent='复制路径',1800)
+}
+let catalog,last='',draft,current=null,busy=false,version=''
+function fillOptions(field,values,allowed,previous,title=v=>v){
+ const options=values.map(v=>{
+   const option=new Option(title(v),v??'')
+   option.disabled=!allowed.has(v)
+   return option
+ })
+ field.replaceChildren(...options)
+ const first=options.find(o=>!o.disabled)
+ field.value=allowed.has(previous)?(previous??''):(first?.value??'')
+}
+function taskOptions(){
+ const field=el('task')
+ catalog.tasks=[...new Set(catalog.choices.map(g=>g.task_id))]
+ fillOptions(field,catalog.options.task_id,new Set(catalog.tasks),field.value,id=>catalog.names[id]||id)
+}
+function selectTask(saved){
+ const task=el('task').value
+ let rows=catalog.choices.filter(g=>g.task_id===task)
+ el('params').replaceChildren()
+ for(const key of catalog.fields[task]){
+   const label=document.createElement('label'),input=document.createElement('select')
+   label.textContent=catalog.labels[key]||key
+   input.id=key
+   const allowed=new Set(rows.map(r=>r.params[key]))
+   const values=allowed.has(null)?[null,...catalog.options[key]]:catalog.options[key]
+   fillOptions(input,values,allowed,saved?.params?.[key],v=>catalog.text[v]||v||'—')
+   const value=input.value||null
+   rows=rows.filter(g=>g.params[key]===value)
+   input.onchange=()=>{
+     const selected=JSON.parse(draft)
+     selected.params[key]=input.value||null
+     selectTask(selected)
+   }
+   label.append(input)
+   el('params').append(label)
+ }
+ update()
+}
+function extras(){
+ if(el('basket').hidden)return []
+ return ['second','third'].map(id=>el(id).value).filter(Boolean).map(item_id=>({task_id:'buy',params:{item_id,recipient:'self'}}))
+}
+function update(){
+ const task_id=el('task').value,params={}
+ for(const key of catalog.fields[task_id]){
+   const input=el(key)
+   const hidden=input.value===''&&input.options.length===1
+   input.parentElement.hidden=hidden
+   params[key]=input.value||null
+ }
+ draft=JSON.stringify({task_id,params})
+ try{sessionStorage.setItem('testVA.selection',JSON.stringify({goal:{task_id,params}}))}catch{}
+ const ids=Object.entries(catalog.vocab).map(([k,values])=>k==='task_id'?values.indexOf(task_id):k in params?values.indexOf(params[k]):0)
+ const buying=task_id==='buy'
+ el('basket').hidden=!buying
+ const used=[params.item_id]
+ for(const [i,id] of ['second','third'].entries()){
+   const field=el(id),previous=field.value
+   const allowed=new Set([''])
+   if(buying&&params.recipient==='self'&&catalog.basket_limit>=i+2&&used.length===i+1){
+     if(catalog.purchase_sequences===null){
+       for(const item of catalog.buy_items){
+         if(catalog.slots.some(group=>group.includes(item)&&!used.some(k=>group.includes(k))))allowed.add(item)
+       }
+     }else{
+       for(const seq of catalog.purchase_sequences){
+         if(seq.length>used.length&&used.every((item,k)=>seq[k]===item))allowed.add(seq[used.length])
+       }
+     }
+   }
+   fillOptions(field,['',...catalog.options.item_id],allowed,previous,v=>v||'不添加')
+   field.disabled=allowed.size===1
+   if(field.value)used.push(field.value)
+   field.onchange=update
+ }
+ const complete=used.length<2||catalog.purchase_sequences===null||catalog.purchase_sequences.some(seq=>seq.length===used.length&&seq.every((item,i)=>item===used[i]))
+ el('add').dataset.incomplete=complete?'':'1'
+ el('add').disabled=!complete||!current||current.running||current.ending
+ const codes=[ids,...extras().map(g=>[1,catalog.vocab.item_id.indexOf(g.params.item_id),2,0,0,0,0])]
+ el('goal').textContent='目标编码 '+codes.map(x=>JSON.stringify(x)).join(' → ')
+ el('add').textContent=codes.length===1?'加入队列':'作为一次购买加入队列'
+ el('sync').textContent=complete?'':'请选择第 3 件商品以完成当前组合'
+}
+function edit(action,index){
+ if(!current||current.running)return
+ const change={action,index,revision:current.revision}
+ if(action==='add'){
+   change.goal=JSON.parse(draft)
+   change.extra=extras()
+ }
+ request('/queue',JSON.stringify(change))
+}
+function saveTasks(){
+ if(!current?.queue.length)return
+ const payload={format:'test_va.queue.v1',tasks:current.queue.map(row=>row.goal)}
+ const file=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(file)
+ link.download='test_va-'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.json'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ el('fileStatus').textContent='已请求保存全部 '+payload.tasks.length+' 项任务'
+}
+function drawQueue(s){
+ current=s
+ const key=s.revision+'-'+s.running+'-'+s.ending
+ if(version===key)return
+ version=key
+ el('saveTasks').disabled=!s.queue.length
+ el('add').disabled=s.ending||s.running||!!el('add').dataset.incomplete
+ el('clear').disabled=s.ending||s.running||!s.queue.length
+ el('meter').max=Math.max(s.queue.length,1)
+ el('meter').value=s.cursor
+ el('progress').textContent=s.cursor+' / '+s.queue.length
+ el('next').textContent=s.queue[s.cursor]?(s.running?'执行中 · ':'下一条 · ')+s.queue[s.cursor].title:s.queue.length?'已到队尾':'请先加入任务'
+ const list=el('list')
+ list.replaceChildren()
+ s.queue.forEach((entry,i)=>{
+    const row=document.createElement('div'),label=document.createElement('span')
+    row.className='entry'+(i===s.cursor?' active':i<s.cursor?' past':'')
+    const number=document.createElement('small')
+    number.textContent=String(i+1).padStart(2,'0')
+    row.append(number)
+    label.textContent=entry.title
+    label.title=JSON.stringify(entry.ids)
+    row.append(label)
+    for(const [action,text] of [['up','↑'],['down','↓'],['delete','删除']]){
+       const btn=document.createElement('button')
+       btn.textContent=text
+       btn.title=({up:'上移',down:'下移',delete:'删除'})[action]+'第 '+(i+1)+' 条'
+       btn.setAttribute('aria-label',btn.title)
+       btn.disabled=s.ending||s.running||(action==='up'&&!i)||(action==='down'&&i===s.queue.length-1)
+       btn.onclick=()=>edit(action,i)
+       row.append(btn)
+    }
+    list.append(row)
+ })
+ const active=list.querySelector('.active')
+ if(active)list.scrollTop+=active.getBoundingClientRect().top-list.getBoundingClientRect().top
+}
+function show(s){
+ if(!s.queue||current&&s.revision<current.revision)return
+ drawQueue(s)
+ const picker=el('taskList'), supported=s.task_lists||[], names=s.all_task_lists||supported
+ const listKey=JSON.stringify([names,supported])
+ if(listKey!==picker.dataset.names){
+  const previous=picker.value
+  fillOptions(picker,names,new Set(supported),previous)
+  if(names.length&&!supported.length)picker.add(new Option('当前模型无可用列表','',true,true),0)
+  if(!names.length)picker.add(new Option('暂无内置列表',''))
+  picker.dataset.names=listKey
+ }
+ picker.disabled=s.running||s.ending
+ el('loadList').disabled=!supported.length||picker.disabled
+ if(JSON.stringify([...el('model').options].map(o=>o.value))!==JSON.stringify(s.models))
+   el('model').replaceChildren(...s.models.map(name=>new Option(name,name)))
+ el('model').value=s.model
+ el('model').disabled=s.ready||s.loading||s.ending||s.running||s.end_error||!!s.queue.length
+ el('switchHint').textContent=s.ready?'按 F12 结束并卸载后可切换模型':s.queue.length?'清空队列后可切换模型':'选择模型后点击加载'
+ if(JSON.stringify(catalog.purchase_sequences)!==JSON.stringify(s.purchase_sequences)||catalog.basket_limit!==s.basket_limit||JSON.stringify(catalog.choices)!==JSON.stringify(s.choices)){
+   catalog.basket_limit=s.basket_limit
+   catalog.purchase_sequences=s.purchase_sequences
+   catalog.buy_items=s.buy_items
+   catalog.choices=s.choices
+   taskOptions()
+   selectTask(draft?JSON.parse(draft):null)
+ }
+ el('load').disabled=s.ready||s.loading||s.ending||s.end_error
+ el('load').textContent=s.ready?'已加载':s.loading?'加载中…':'加载模型'
+ el('focus').textContent=s.focused?'游戏在前台':'等待切回游戏'
+ el('status').textContent=s.status
+ el('deadlineRow').hidden=!s.loop||!s.loop_timeout_s
+ el('deadline').disabled=s.ending||s.running
+ if(document.activeElement!==el('deadline'))el('deadline').value=String(s.loop_timeout_s||48)
+ const available=typeof s.record_enabled==='boolean'
+ el('record').disabled=!available||s.ending||s.running
+ el('record').checked=s.record_enabled!==false
+ el('video').textContent=!available?'重启 FramePilot VA 后可切换录像':!s.record_enabled?'仅保存任务日志':(s.recording.active?'🔴 ':'')+s.recording.text
+ const folder=s.recording?.folder||''
+ el('directory').hidden=!folder
+ if(el('folder').textContent!==folder)el('folder').textContent=folder
+ const result=s.output
+ if(JSON.stringify(result)===last)return
+ last=JSON.stringify(result)
+ el('detail').hidden=!result
+ if(!result){el('summary').textContent=s.running?'正在执行…':'等待模型输出';return}
+ if(result.loop){
+   const demo=result.plans.find(p=>p.demo)?.demo
+   const notice=demo?(demo.task==='plant'?'定时按住 4 已结束 · 请确认爆能器已安装，再按 F8 撤离':'视觉跟踪结束 · 请确认已持包，屏障解除后再按 F8'):'模型已结束 · 请核验结果'
+   const stats=demo?result.count+' 次观测 · 已发送 '+result.events+' 次控制更新':result.count+' 次推理 · 平均 '+result.ms+' ms · 发送 '+result.events+' 次动作'
+   el('summary').textContent=[result.title,result.error||notice,'采集 '+result.capture_hz+' Hz · 观测 '+result.observation_hz+' Hz',stats].join('\n')
+   const names={B:'B 键',click:'点击',wait:'等待',done:'结束',move:'移动'}
+   function describeAction(p){
+     if(p.op==='controls'){
+       const keys=(p.parts[0]?.keys||[]).map(k=>k==='four'?'4':k)
+       const dx=p.parts[0]?.delta?.[0]||0
+       return (keys.join(' + ')||'无按键')+(dx?' · 水平鼠标位移 '+dx:'')
+     }
+     if(p.op==='step')return p.parts.map(a=>(names[a.op]||a.op)+(a.xy?' '+a.xy.join(', '):'')).join(' → ')
+     return names[p.op]||p.op
+   }
+   el('out').textContent=result.plans.map(p=>p.time.toFixed(3)+' s  '+describeAction(p)+(p.xy?'  第 '+(p.slot+1)+' 件 '+p.xy.join(', '):'')).join('\n')
+   return
+ }
+ const labels={B:'按 B',click:'左键点击',move:'移动光标'}
+ const steps=result.ops.filter((op,i)=>op!=='move'||result.ops[i-1]!=='move').map(op=>labels[op])
+ el('summary').textContent=[result.title,steps.join(' → '),'推理 '+result.ms+' ms · 已发送 '+result.events+' 个动作','预测落点 ('+(result.points||[result.point]).map(p=>p.join(', ')).join(') → (')+') · '+result.width+' × '+result.height].join('\n')
+ el('out').textContent='步    B 概率    点击概率    ΔX     ΔY\n'+result.raw.map(([b,c,x,y],i)=>[i+1,(100*b).toFixed(1)+'%',(100*c).toFixed(1)+'%',x.toFixed(1),y.toFixed(1)].join('    ')).join('\n')
+}
+async function request(path='/state',body){
+ if(path==='/state'&&busy)return
+ busy=true
+ try{
+   const res=await fetch(path,path==='/state'?{}:{method:'POST',headers:{'Content-Type':'application/json'},body})
+   if(!res.ok)throw Error(res.status)
+   show(await res.json())
+   return true
+ }catch(e){
+   el('status').textContent='请求失败 · '+e
+   if(path==='/queue')el('sync').textContent='队列未更新，请核对进度后重试'
+ }finally{busy=false}
+}
+async function init(){
+ try{
+   const res=await fetch('/catalog')
+   if(!res.ok)throw Error(res.status)
+   catalog=await res.json()
+   taskOptions()
+   const s=await (await fetch('/state')).json()
+   if(!s.queue)throw Error('需要更新服务')
+   show(s)
+   el('saveTasks').onclick=saveTasks
+   el('loadList').onclick=async()=>{
+    const before=current,name=el('taskList').value
+    if(!name||!before||before.running||before.ending)return
+    if(before.queue.length&&!confirm('用 '+name+' 替换当前队列，并从第一项开始？'))return
+    const ok=await request('/queue',JSON.stringify({action:'load_list',name,revision:before.revision}))
+    el('fileStatus').textContent=ok?'已加载 '+name+'，从第一项开始':'加载失败，请检查文件和当前模型支持的任务'
+   }
+   for(const op of ['add','clear'])el(op).onclick=()=>edit(op)
+   let saved
+   if(!saved)try{saved=JSON.parse(sessionStorage.getItem('testVA.selection'))?.goal}catch{}
+   if(catalog.tasks.includes(saved?.task_id))el('task').value=saved.task_id
+   selectTask(saved)
+   el('task').onchange=()=>selectTask()
+   el('model').onchange=()=>request('/model',JSON.stringify({model:el('model').value}))
+   el('load').onclick=()=>request('/load')
+   el('deadline').onchange=()=>{
+     const seconds=Number(el('deadline').value)
+     el('deadline').blur()
+     request('/deadline',JSON.stringify(seconds))
+   }
+   el('record').onchange=()=>{
+     el('record').disabled=true
+     request(el('record').checked?'/record-on':'/record-off')
+   }
+   setInterval(()=>request(),400)
+ }catch(e){el('status').textContent='请重启 FramePilot VA 服务 · '+e}
+}
+init()
+</script></html>

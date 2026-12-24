@@ -1,1 +1,1 @@
-"""Asynchronous observation, action prediction and execution."""
+"""Visual policy inference, capture and execution."""

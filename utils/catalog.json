@@ -1,0 +1,1682 @@
+{
+  "sources": {
+    "https://valorant-api.com/v1/maps": "24708a7fedd523be1529d48bfaa916bf56725877fd728d3ed86db03bf6a90095",
+    "https://valorant-api.com/v1/maps?language=zh-CN": "0e67eb6cc0f2e6802ced91f17c9088aa3f275998f477fbcf09974cbfdcfc405c",
+    "https://valorant-api.com/v1/agents?language=zh-CN": "ebc2e921ad60b79fb8a868beacbdd1bc2acadd00b9b18f6ff60c0ceb2cbe7053"
+  },
+  "maps": {
+    "ascent": {
+      "name": "亚海悬城",
+      "uuid": "7eaecc1b-4337-bbf6-6ab9-04b8f06b3319",
+      "regions": {
+        "ascent_a_tree": [
+          "A区",
+          "树木"
+        ],
+        "ascent_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "ascent_a_main": [
+          "A区",
+          "大道"
+        ],
+        "ascent_a_window": [
+          "A区",
+          "窗口"
+        ],
+        "ascent_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "ascent_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "ascent_b_lobby": [
+          "B区",
+          "大厅"
+        ],
+        "ascent_b_main": [
+          "B区",
+          "大道"
+        ],
+        "ascent_b_boat_house": [
+          "B区",
+          "船屋"
+        ],
+        "ascent_mid_bottom": [
+          "中区",
+          "坡底"
+        ],
+        "ascent_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "ascent_mid_catwalk": [
+          "中区",
+          "窄道"
+        ],
+        "ascent_mid_cubby": [
+          "中区",
+          "小房间"
+        ],
+        "ascent_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "ascent_a_garden": [
+          "A区",
+          "花园"
+        ],
+        "ascent_mid_market": [
+          "中区",
+          "市场"
+        ],
+        "ascent_mid_courtyard": [
+          "中区",
+          "庭院"
+        ],
+        "ascent_mid_link": [
+          "中区",
+          "小道"
+        ],
+        "ascent_mid_pizza": [
+          "中区",
+          "比萨"
+        ],
+        "ascent_a_rafters": [
+          "A区",
+          "高台"
+        ],
+        "ascent_mid_top": [
+          "中区",
+          "坡顶"
+        ],
+        "ascent_a_wine": [
+          "A区",
+          "酒庄"
+        ]
+      }
+    },
+    "split": {
+      "name": "霓虹町",
+      "uuid": "d960549e-485c-e861-8d71-aa9d1aed12a2",
+      "regions": {
+        "split_a_back": [
+          "A区",
+          "后房"
+        ],
+        "split_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "split_a_main": [
+          "A区",
+          "大道"
+        ],
+        "split_a_rafters": [
+          "A区",
+          "高台"
+        ],
+        "split_a_ramps": [
+          "A区",
+          "坡道"
+        ],
+        "split_a_screens": [
+          "A区",
+          "屏幕"
+        ],
+        "split_a_sewer": [
+          "A区",
+          "下水道"
+        ],
+        "split_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "split_a_tower": [
+          "A区",
+          "塔楼"
+        ],
+        "split_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "split_b_alley": [
+          "B区",
+          "小巷"
+        ],
+        "split_b_back": [
+          "B区",
+          "后房"
+        ],
+        "split_b_link": [
+          "B区",
+          "小道"
+        ],
+        "split_b_garage": [
+          "B区",
+          "车库"
+        ],
+        "split_b_rafters": [
+          "B区",
+          "高台"
+        ],
+        "split_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "split_b_stairs": [
+          "B区",
+          "台阶"
+        ],
+        "split_b_tower": [
+          "B区",
+          "塔楼"
+        ],
+        "split_b_lobby": [
+          "B区",
+          "大厅"
+        ],
+        "split_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "split_mid_bottom": [
+          "中区",
+          "坡底"
+        ],
+        "split_mid_mail": [
+          "中区",
+          "邮箱"
+        ],
+        "split_mid_top": [
+          "中区",
+          "坡顶"
+        ],
+        "split_mid_vent": [
+          "中区",
+          "通风口"
+        ]
+      }
+    },
+    "fracture": {
+      "name": "裂变峡谷",
+      "uuid": "b529448b-4d60-346e-e89e-00a4c527a405",
+      "regions": {
+        "fracture_attacker_side_bridge": [
+          "攻方",
+          "桥"
+        ],
+        "fracture_b_bench": [
+          "B区",
+          "长椅"
+        ],
+        "fracture_b_arcade": [
+          "B区",
+          "拱廊"
+        ],
+        "fracture_b_tower": [
+          "B区",
+          "塔楼"
+        ],
+        "fracture_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "fracture_b_generator": [
+          "B区",
+          "发电机"
+        ],
+        "fracture_b_link": [
+          "B区",
+          "小道"
+        ],
+        "fracture_b_canteen": [
+          "B区",
+          "餐厅"
+        ],
+        "fracture_a_link": [
+          "A区",
+          "小道"
+        ],
+        "fracture_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "fracture_b_main": [
+          "B区",
+          "大道"
+        ],
+        "fracture_b_tree": [
+          "B区",
+          "树木"
+        ],
+        "fracture_b_tunnel": [
+          "B区",
+          "隧道"
+        ],
+        "fracture_a_hall": [
+          "A区",
+          "大堂"
+        ],
+        "fracture_a_door": [
+          "A区",
+          "门"
+        ],
+        "fracture_a_rope": [
+          "A区",
+          "绳索"
+        ],
+        "fracture_a_main": [
+          "A区",
+          "大道"
+        ],
+        "fracture_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "fracture_a_drop": [
+          "A区",
+          "下坡"
+        ],
+        "fracture_a_dish": [
+          "A区",
+          "卫星天线"
+        ],
+        "fracture_a_gate": [
+          "A区",
+          "大门"
+        ],
+        "fracture_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ]
+      }
+    },
+    "bind": {
+      "name": "源工重镇",
+      "uuid": "2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba",
+      "regions": {
+        "bind_a_exit": [
+          "A区",
+          "出口"
+        ],
+        "bind_a_link": [
+          "A区",
+          "小道"
+        ],
+        "bind_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "bind_a_short": [
+          "A区",
+          "短道"
+        ],
+        "bind_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "bind_a_teleporter": [
+          "A区",
+          "传送器"
+        ],
+        "bind_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "bind_b_exit": [
+          "B区",
+          "出口"
+        ],
+        "bind_b_hall": [
+          "B区",
+          "大堂"
+        ],
+        "bind_b_link": [
+          "B区",
+          "小道"
+        ],
+        "bind_b_fountain": [
+          "B区",
+          "喷泉"
+        ],
+        "bind_b_long": [
+          "B区",
+          "长道"
+        ],
+        "bind_b_short": [
+          "B区",
+          "短道"
+        ],
+        "bind_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "bind_b_teleporter": [
+          "B区",
+          "传送器"
+        ],
+        "bind_b_window": [
+          "B区",
+          "窗口"
+        ],
+        "bind_a_bath": [
+          "A区",
+          "澡堂"
+        ],
+        "bind_attacker_side_cave": [
+          "攻方",
+          "洞"
+        ],
+        "bind_a_cubby": [
+          "A区",
+          "小房间"
+        ],
+        "bind_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "bind_b_elbow": [
+          "B区",
+          "拐角"
+        ],
+        "bind_b_garden": [
+          "B区",
+          "花园"
+        ],
+        "bind_a_lamps": [
+          "A区",
+          "灯"
+        ],
+        "bind_a_tower": [
+          "A区",
+          "塔楼"
+        ]
+      }
+    },
+    "breeze": {
+      "name": "微风岛屿",
+      "uuid": "2fb9a4fd-47b8-4e7d-a969-74b4046ebd53",
+      "regions": {
+        "breeze_mid_hall": [
+          "中区",
+          "大堂"
+        ],
+        "breeze_a_bridge": [
+          "A区",
+          "桥"
+        ],
+        "breeze_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "breeze_defender_side_arches": [
+          "守方",
+          "拱门"
+        ],
+        "breeze_mid_wood_doors": [
+          "中区",
+          "木门"
+        ],
+        "breeze_mid_pillar": [
+          "中区",
+          "柱子"
+        ],
+        "breeze_mid_top": [
+          "中区",
+          "坡顶"
+        ],
+        "breeze_mid_nest": [
+          "中区",
+          "高台"
+        ],
+        "breeze_b_window": [
+          "B区",
+          "窗口"
+        ],
+        "breeze_b_main": [
+          "B区",
+          "大道"
+        ],
+        "breeze_b_elbow": [
+          "B区",
+          "拐角"
+        ],
+        "breeze_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "breeze_b_tunnel": [
+          "B区",
+          "隧道"
+        ],
+        "breeze_a_ramp": [
+          "A区",
+          "坡道"
+        ],
+        "breeze_b_back": [
+          "B区",
+          "后房"
+        ],
+        "breeze_b_wall": [
+          "B区",
+          "墙"
+        ],
+        "breeze_mid_cannon": [
+          "中区",
+          "大炮"
+        ],
+        "breeze_mid_bottom": [
+          "中区",
+          "坡底"
+        ],
+        "breeze_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "breeze_a_shop": [
+          "A区",
+          "商店"
+        ],
+        "breeze_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "breeze_a_pyramids": [
+          "A区",
+          "金字塔"
+        ],
+        "breeze_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ]
+      }
+    },
+    "district": {
+      "name": "商街",
+      "uuid": "690b3ed2-4dff-945b-8223-6da834e30d24",
+      "regions": {
+        "district_attacker_side_box": [
+          "攻方",
+          "方箱"
+        ],
+        "district_attacker_side_nest": [
+          "攻方",
+          "高台"
+        ],
+        "district_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "district_attacker_side_stairs": [
+          "攻方",
+          "台阶"
+        ],
+        "district_attacker_side_wall": [
+          "攻方",
+          "墙"
+        ],
+        "district_defender_side_box": [
+          "守方",
+          "方箱"
+        ],
+        "district_defender_side_nest": [
+          "守方",
+          "高台"
+        ],
+        "district_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "district_defender_side_stairs": [
+          "守方",
+          "台阶"
+        ],
+        "district_defender_side_wall": [
+          "守方",
+          "墙"
+        ],
+        "district_mid_generator": [
+          "中区",
+          "发电机"
+        ],
+        "district_mid_horseshoe": [
+          "中区",
+          "U型道"
+        ],
+        "district_mid_sewer": [
+          "中区",
+          "下水道"
+        ]
+      }
+    },
+    "kasbah": {
+      "name": "古城",
+      "uuid": "12452a9d-48c3-0b02-e7eb-0381c3520404",
+      "regions": {}
+    },
+    "drift": {
+      "name": "渔市",
+      "uuid": "2c09d728-42d5-30d8-43dc-96a05cc7ee9d",
+      "regions": {
+        "drift_attacker_side_alley": [
+          "攻方",
+          "巷道"
+        ],
+        "drift_attacker_side_nest": [
+          "攻方",
+          "高台"
+        ],
+        "drift_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "drift_attacker_side_tower": [
+          "攻方",
+          "塔楼"
+        ],
+        "drift_attacker_side_yard": [
+          "攻方",
+          "庭院"
+        ],
+        "drift_defender_side_alley": [
+          "守方",
+          "巷道"
+        ],
+        "drift_defender_side_nest": [
+          "守方",
+          "高台"
+        ],
+        "drift_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "drift_defender_side_tower": [
+          "守方",
+          "塔楼"
+        ],
+        "drift_defender_side_yard": [
+          "守方",
+          "庭院"
+        ],
+        "drift_mid_water": [
+          "中区",
+          "水池"
+        ]
+      }
+    },
+    "abyss": {
+      "name": "幽邃地窟",
+      "uuid": "224b0a95-48b9-f703-1bd8-67aca101a61f",
+      "regions": {
+        "abyss_a_bridge": [
+          "A区",
+          "窄桥"
+        ],
+        "abyss_a_link": [
+          "A区",
+          "小道"
+        ],
+        "abyss_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "abyss_a_main": [
+          "A区",
+          "大道"
+        ],
+        "abyss_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "abyss_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "abyss_a_tower": [
+          "A区",
+          "瞭望台"
+        ],
+        "abyss_mid_bend": [
+          "中区",
+          "拐角"
+        ],
+        "abyss_b_link": [
+          "B区",
+          "小道"
+        ],
+        "abyss_b_lobby": [
+          "B区",
+          "大厅"
+        ],
+        "abyss_b_main": [
+          "B区",
+          "大道"
+        ],
+        "abyss_b_nest": [
+          "B区",
+          "高台"
+        ],
+        "abyss_mid_bottom": [
+          "中区",
+          "坡底"
+        ],
+        "abyss_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "abyss_mid_catwalk": [
+          "中区",
+          "天桥"
+        ],
+        "abyss_b_danger": [
+          "B区",
+          "险路"
+        ],
+        "abyss_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "abyss_mid_library": [
+          "中区",
+          "图书馆"
+        ],
+        "abyss_a_secret": [
+          "A区",
+          "密道"
+        ],
+        "abyss_a_security": [
+          "A区",
+          "保安室"
+        ],
+        "abyss_mid_top": [
+          "中区",
+          "坡顶"
+        ],
+        "abyss_b_tower": [
+          "B区",
+          "瞭望台"
+        ],
+        "abyss_a_vent": [
+          "A区",
+          "通风口"
+        ]
+      }
+    },
+    "lotus": {
+      "name": "莲华古城",
+      "uuid": "2fe4ed3a-450a-948b-6d6b-e89a78e680a9",
+      "regions": {
+        "lotus_a_top": [
+          "A区",
+          "高地"
+        ],
+        "lotus_a_drop": [
+          "A区",
+          "下坡"
+        ],
+        "lotus_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "lotus_a_hut": [
+          "A区",
+          "小屋"
+        ],
+        "lotus_a_tree": [
+          "A区",
+          "树"
+        ],
+        "lotus_a_door": [
+          "A区",
+          "通道门"
+        ],
+        "lotus_a_main": [
+          "A区",
+          "大道"
+        ],
+        "lotus_a_rubble": [
+          "A区",
+          "碎石"
+        ],
+        "lotus_a_root": [
+          "A区",
+          "树根"
+        ],
+        "lotus_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "lotus_c_lobby": [
+          "C区",
+          "大厅"
+        ],
+        "lotus_b_pillars": [
+          "B区",
+          "柱子"
+        ],
+        "lotus_b_main": [
+          "B区",
+          "大道"
+        ],
+        "lotus_c_door": [
+          "C区",
+          "通道门"
+        ],
+        "lotus_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "lotus_a_link": [
+          "A区",
+          "小道"
+        ],
+        "lotus_b_upper": [
+          "B区",
+          "上层"
+        ],
+        "lotus_c_waterfall": [
+          "C区",
+          "瀑布"
+        ],
+        "lotus_c_link": [
+          "C区",
+          "小道"
+        ],
+        "lotus_a_stairs": [
+          "A区",
+          "台阶"
+        ],
+        "lotus_c_mound": [
+          "C区",
+          "土丘"
+        ],
+        "lotus_c_main": [
+          "C区",
+          "大道"
+        ],
+        "lotus_c_bend": [
+          "C区",
+          "弯道"
+        ],
+        "lotus_c_site": [
+          "C区",
+          "部署区"
+        ],
+        "lotus_c_hall": [
+          "C区",
+          "走廊"
+        ],
+        "lotus_c_gravel": [
+          "C区",
+          "碎石路"
+        ],
+        "lotus_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "lotus_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ]
+      }
+    },
+    "sunset": {
+      "name": "日落之城",
+      "uuid": "92584fbe-486a-b1b2-9faa-39b0f486b498",
+      "regions": {
+        "sunset_b_boba": [
+          "B区",
+          "奶茶店"
+        ],
+        "sunset_mid_tiles": [
+          "中区",
+          "红砖路"
+        ],
+        "sunset_b_market": [
+          "B区",
+          "市场"
+        ],
+        "sunset_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "sunset_b_main": [
+          "B区",
+          "大道"
+        ],
+        "sunset_b_lobby": [
+          "B区",
+          "大厅"
+        ],
+        "sunset_mid_bottom": [
+          "中区",
+          "坡底"
+        ],
+        "sunset_mid_courtyard": [
+          "中区",
+          "庭院"
+        ],
+        "sunset_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "sunset_a_main": [
+          "A区",
+          "大道"
+        ],
+        "sunset_a_link": [
+          "A区",
+          "小道"
+        ],
+        "sunset_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "sunset_a_elbow": [
+          "A区",
+          "拐角"
+        ],
+        "sunset_a_alley": [
+          "A区",
+          "巷道"
+        ],
+        "sunset_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "sunset_mid_top": [
+          "中区",
+          "坡顶"
+        ],
+        "sunset_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ]
+      }
+    },
+    "pearl": {
+      "name": "深海明珠",
+      "uuid": "fd267378-4d1d-484f-ff52-77821ed10dc2",
+      "regions": {
+        "pearl_b_hall": [
+          "B区",
+          "走廊"
+        ],
+        "pearl_mid_doors": [
+          "中区",
+          "门"
+        ],
+        "pearl_mid_connector": [
+          "中区",
+          "路口"
+        ],
+        "pearl_defender_side_water": [
+          "守方",
+          "排水沟"
+        ],
+        "pearl_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "pearl_a_flowers": [
+          "A区",
+          "花店"
+        ],
+        "pearl_a_secret": [
+          "A区",
+          "隐藏"
+        ],
+        "pearl_a_dugout": [
+          "A区",
+          "低地"
+        ],
+        "pearl_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "pearl_defender_side_records": [
+          "守方",
+          "唱片店"
+        ],
+        "pearl_mid_top": [
+          "中区",
+          "高地"
+        ],
+        "pearl_b_tunnel": [
+          "B区",
+          "地道"
+        ],
+        "pearl_b_tower": [
+          "B区",
+          "塔楼"
+        ],
+        "pearl_a_main": [
+          "A区",
+          "主门"
+        ],
+        "pearl_a_restaurant": [
+          "A区",
+          "餐厅"
+        ],
+        "pearl_b_link": [
+          "B区",
+          "小道"
+        ],
+        "pearl_a_art": [
+          "A区",
+          "画架"
+        ],
+        "pearl_a_link": [
+          "A区",
+          "小道"
+        ],
+        "pearl_mid_plaza": [
+          "中区",
+          "广场"
+        ],
+        "pearl_mid_shops": [
+          "中区",
+          "商店"
+        ],
+        "pearl_b_club": [
+          "B区",
+          "夜店"
+        ],
+        "pearl_b_ramp": [
+          "B区",
+          "坡道"
+        ],
+        "pearl_b_main": [
+          "B区",
+          "主门"
+        ],
+        "pearl_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "pearl_b_screen": [
+          "B区",
+          "屏幕"
+        ],
+        "pearl_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ]
+      }
+    },
+    "summit": {
+      "name": "天枢云阙",
+      "uuid": "756da597-416b-c0f2-f47b-afbdf28670bc",
+      "regions": {
+        "summit_mid_bottom": [
+          "中区",
+          "坡底"
+        ],
+        "summit_mid_top": [
+          "中区",
+          "坡顶"
+        ],
+        "summit_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "summit_a_main": [
+          "A区",
+          "大道"
+        ],
+        "summit_a_garden": [
+          "A区",
+          "花园"
+        ],
+        "summit_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "summit_a_art": [
+          "A区",
+          "画架"
+        ],
+        "summit_a_cave": [
+          "A区",
+          "洞穴"
+        ],
+        "summit_a_hall": [
+          "A区",
+          "大堂"
+        ],
+        "summit_a_link": [
+          "A区",
+          "小道"
+        ],
+        "summit_b_lobby": [
+          "B区",
+          "大厅"
+        ],
+        "summit_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "summit_mid_window": [
+          "中区",
+          "窗户"
+        ],
+        "summit_b_gym": [
+          "B区",
+          "健身房"
+        ],
+        "summit_b_trophy": [
+          "B区",
+          "奖杯"
+        ],
+        "summit_b_tower": [
+          "B区",
+          "高台"
+        ],
+        "summit_b_drop": [
+          "B区",
+          "下坡"
+        ],
+        "summit_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "summit_b_link": [
+          "B区",
+          "小道"
+        ],
+        "summit_mid_fountain": [
+          "中区",
+          "喷泉"
+        ],
+        "summit_mid_bend": [
+          "中区",
+          "拐角"
+        ],
+        "summit_mid_tiles": [
+          "中区",
+          "青砖路"
+        ],
+        "summit_b_main": [
+          "B区",
+          "大道"
+        ],
+        "summit_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ]
+      }
+    },
+    "icebox": {
+      "name": "森寒冬港",
+      "uuid": "e2ad5c54-4114-a870-9641-8ea21279579a",
+      "regions": {
+        "icebox_b_garage": [
+          "B区",
+          "车库"
+        ],
+        "icebox_a_belt": [
+          "A区",
+          "带状区"
+        ],
+        "icebox_a_nest": [
+          "A区",
+          "高台"
+        ],
+        "icebox_a_pipes": [
+          "A区",
+          "管道"
+        ],
+        "icebox_a_rafters": [
+          "A区",
+          "高台"
+        ],
+        "icebox_a_screen": [
+          "A区",
+          "屏幕"
+        ],
+        "icebox_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "icebox_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "icebox_b_yellow": [
+          "B区",
+          "黄箱"
+        ],
+        "icebox_b_back": [
+          "B区",
+          "后房"
+        ],
+        "icebox_b_cubby": [
+          "B区",
+          "小房间"
+        ],
+        "icebox_b_green": [
+          "B区",
+          "绿箱"
+        ],
+        "icebox_b_hall": [
+          "B区",
+          "大堂"
+        ],
+        "icebox_b_hut": [
+          "B区",
+          "小屋"
+        ],
+        "icebox_b_kitchen": [
+          "B区",
+          "厨房"
+        ],
+        "icebox_b_orange": [
+          "B区",
+          "橙箱"
+        ],
+        "icebox_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "icebox_b_snowman": [
+          "B区",
+          "雪人"
+        ],
+        "icebox_b_snow_pile": [
+          "B区",
+          "雪堆"
+        ],
+        "icebox_b_tube": [
+          "B区",
+          "管道"
+        ],
+        "icebox_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "icebox_mid_blue": [
+          "中区",
+          "蓝箱"
+        ],
+        "icebox_mid_boiler": [
+          "中区",
+          "锅炉"
+        ],
+        "icebox_mid_pallet": [
+          "中区",
+          "平台"
+        ],
+        "icebox_b_fence": [
+          "B区",
+          "栅栏"
+        ]
+      }
+    },
+    "corrode": {
+      "name": "盐海矿镇",
+      "uuid": "1c18ab1f-420d-0d8b-71d0-77ad3c439115",
+      "regions": {
+        "corrode_a_crane": [
+          "A区",
+          "吊车"
+        ],
+        "corrode_a_elbow": [
+          "A区",
+          "拐角"
+        ],
+        "corrode_a_link": [
+          "A区",
+          "小道"
+        ],
+        "corrode_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "corrode_a_main": [
+          "A区",
+          "大道"
+        ],
+        "corrode_a_pocket": [
+          "A区",
+          "死角"
+        ],
+        "corrode_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "corrode_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "corrode_a_yard": [
+          "A区",
+          "庭院"
+        ],
+        "corrode_b_arch": [
+          "B区",
+          "拱门"
+        ],
+        "corrode_b_elbow": [
+          "B区",
+          "拐角"
+        ],
+        "corrode_b_link": [
+          "B区",
+          "小道"
+        ],
+        "corrode_b_lobby": [
+          "B区",
+          "大厅"
+        ],
+        "corrode_b_main": [
+          "B区",
+          "大道"
+        ],
+        "corrode_mid_bottom": [
+          "中区",
+          "坡底"
+        ],
+        "corrode_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "corrode_b_tower": [
+          "B区",
+          "高台"
+        ],
+        "corrode_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "corrode_mid_stairs": [
+          "中区",
+          "台阶"
+        ],
+        "corrode_mid_window": [
+          "中区",
+          "窗口"
+        ],
+        "corrode_mid_top": [
+          "中区",
+          "坡顶"
+        ]
+      }
+    },
+    "haven": {
+      "name": "隐世修所",
+      "uuid": "2bee0dc9-4ffe-519b-1cbd-7fbe763a6047",
+      "regions": {
+        "haven_a_garden": [
+          "A区",
+          "花园"
+        ],
+        "haven_a_link": [
+          "A区",
+          "小道"
+        ],
+        "haven_a_lobby": [
+          "A区",
+          "大厅"
+        ],
+        "haven_a_long": [
+          "A区",
+          "长道"
+        ],
+        "haven_a_sewer": [
+          "A区",
+          "下水道"
+        ],
+        "haven_a_site": [
+          "A区",
+          "部署区"
+        ],
+        "haven_attacker_side_spawn": [
+          "攻方",
+          "重生点"
+        ],
+        "haven_b_back": [
+          "B区",
+          "后房"
+        ],
+        "haven_b_site": [
+          "B区",
+          "部署区"
+        ],
+        "haven_c_link": [
+          "C区",
+          "小道"
+        ],
+        "haven_c_lobby": [
+          "C区",
+          "大厅"
+        ],
+        "haven_c_long": [
+          "C区",
+          "长道"
+        ],
+        "haven_c_garage": [
+          "C区",
+          "车库"
+        ],
+        "haven_c_window": [
+          "C区",
+          "窗口"
+        ],
+        "haven_c_site": [
+          "C区",
+          "部署区"
+        ],
+        "haven_c_cubby": [
+          "C区",
+          "小房间"
+        ],
+        "haven_defender_side_spawn": [
+          "守方",
+          "重生点"
+        ],
+        "haven_mid_doors": [
+          "中区",
+          "门"
+        ],
+        "haven_mid_courtyard": [
+          "中区",
+          "庭院"
+        ],
+        "haven_mid_window": [
+          "中区",
+          "窗口"
+        ],
+        "haven_a_tower": [
+          "A区",
+          "塔楼"
+        ]
+      }
+    }
+  },
+  "agents": {
+    "e370fa57-4757-3604-3648-499e1f642d3f": {
+      "name": "盖可",
+      "abilities": {
+        "e370fa57-4757-3604-3648-499e1f642d3f/Ability1": "顽皮搭档",
+        "e370fa57-4757-3604-3648-499e1f642d3f/Ability2": "炫晕光波",
+        "e370fa57-4757-3604-3648-499e1f642d3f/Grenade": "嗨爆全场",
+        "e370fa57-4757-3604-3648-499e1f642d3f/Ultimate": "无敌超鲨",
+        "e370fa57-4757-3604-3648-499e1f642d3f/Passive": "球体回收"
+      }
+    },
+    "dade69b4-4f5a-8528-247b-219e5a1facd6": {
+      "name": "黑梦",
+      "abilities": {
+        "dade69b4-4f5a-8528-247b-219e5a1facd6/Ability1": "幽爪",
+        "dade69b4-4f5a-8528-247b-219e5a1facd6/Ability2": "诡眼",
+        "dade69b4-4f5a-8528-247b-219e5a1facd6/Grenade": "黯兽",
+        "dade69b4-4f5a-8528-247b-219e5a1facd6/Ultimate": "夜临",
+        "dade69b4-4f5a-8528-247b-219e5a1facd6/Passive": "魇迹"
+      }
+    },
+    "5f8d3a7f-467b-97f3-062c-13acf203c006": {
+      "name": "铁臂",
+      "abilities": {
+        "5f8d3a7f-467b-97f3-062c-13acf203c006/Ability1": "闪点爆破",
+        "5f8d3a7f-467b-97f3-062c-13acf203c006/Ability2": "山崩地陷",
+        "5f8d3a7f-467b-97f3-062c-13acf203c006/Grenade": "剧震余波",
+        "5f8d3a7f-467b-97f3-062c-13acf203c006/Ultimate": "惊雷卷地"
+      }
+    },
+    "cc8b64c8-4b25-4ff9-6e7f-37b4da43d235": {
+      "name": "钢锁",
+      "abilities": {
+        "cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/Ability1": "声感陷阱",
+        "cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/Grenade": "阻域屏障",
+        "cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/Ability2": "重力捕网",
+        "cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/Ultimate": "断魂索道"
+      }
+    },
+    "b444168c-4e35-8076-db47-ef9bf368f384": {
+      "name": "钛狐",
+      "abilities": {
+        "b444168c-4e35-8076-db47-ef9bf368f384/Ability2": "精准投放",
+        "b444168c-4e35-8076-db47-ef9bf368f384/Ability1": "特快专递",
+        "b444168c-4e35-8076-db47-ef9bf368f384/Ultimate": "末日审判",
+        "b444168c-4e35-8076-db47-ef9bf368f384/Grenade": "潜袭爬虫"
+      }
+    },
+    "f94c3b30-42be-e959-889c-5aa313dba261": {
+      "name": "雷兹",
+      "abilities": {
+        "f94c3b30-42be-e959-889c-5aa313dba261/Ability1": "惊喜翻腾",
+        "f94c3b30-42be-e959-889c-5aa313dba261/Ability2": "彩雷飞溅",
+        "f94c3b30-42be-e959-889c-5aa313dba261/Grenade": "花车巡游",
+        "f94c3b30-42be-e959-889c-5aa313dba261/Ultimate": "晚安焰火"
+      }
+    },
+    "22697a3d-45bf-8dd7-4fec-84a9e28c69d7": {
+      "name": "尚勃勒",
+      "abilities": {
+        "22697a3d-45bf-8dd7-4fec-84a9e28c69d7/Ability2": "闪转自如",
+        "22697a3d-45bf-8dd7-4fec-84a9e28c69d7/Grenade": "贵宾限行",
+        "22697a3d-45bf-8dd7-4fec-84a9e28c69d7/Ability1": "金牌猎头",
+        "22697a3d-45bf-8dd7-4fec-84a9e28c69d7/Ultimate": "孤高火力"
+      }
+    },
+    "601dbbe7-43ce-be57-2a40-4abd24953621": {
+      "name": "K/O",
+      "abilities": {
+        "601dbbe7-43ce-be57-2a40-4abd24953621/Grenade": "碎片溢出",
+        "601dbbe7-43ce-be57-2a40-4abd24953621/Ability1": "闪存过载",
+        "601dbbe7-43ce-be57-2a40-4abd24953621/Ability2": "零点嗅探",
+        "601dbbe7-43ce-be57-2a40-4abd24953621/Ultimate": "无效命令"
+      }
+    },
+    "6f2a04ca-43e0-be17-7f36-b3908627744d": {
+      "name": "斯凯",
+      "abilities": {
+        "6f2a04ca-43e0-be17-7f36-b3908627744d/Ability1": "辟林之虎",
+        "6f2a04ca-43e0-be17-7f36-b3908627744d/Ability2": "引路之隼",
+        "6f2a04ca-43e0-be17-7f36-b3908627744d/Grenade": "愈生之息",
+        "6f2a04ca-43e0-be17-7f36-b3908627744d/Ultimate": "追猎之灵"
+      }
+    },
+    "117ed9e3-49f3-6512-3ccf-0cada7e3823b": {
+      "name": "零",
+      "abilities": {
+        "117ed9e3-49f3-6512-3ccf-0cada7e3823b/Ability1": "赛博囚笼",
+        "117ed9e3-49f3-6512-3ccf-0cada7e3823b/Ability2": "战术监控",
+        "117ed9e3-49f3-6512-3ccf-0cada7e3823b/Grenade": "震慑绊线",
+        "117ed9e3-49f3-6512-3ccf-0cada7e3823b/Ultimate": "神经取析"
+      }
+    },
+    "320b2a48-4d9b-a075-30f1-1f93a9b638fa": {
+      "name": "猎枭",
+      "abilities": {
+        "320b2a48-4d9b-a075-30f1-1f93a9b638fa/Ability1": "雷击箭",
+        "320b2a48-4d9b-a075-30f1-1f93a9b638fa/Ability2": "寻敌箭",
+        "320b2a48-4d9b-a075-30f1-1f93a9b638fa/Grenade": "枭型无人机",
+        "320b2a48-4d9b-a075-30f1-1f93a9b638fa/Ultimate": "狂猎之怒"
+      }
+    },
+    "7c8a4701-4de6-9355-b254-e09bc2a34b72": {
+      "name": "迷核",
+      "abilities": {
+        "7c8a4701-4de6-9355-b254-e09bc2a34b72/Grenade": "电音脉冲",
+        "7c8a4701-4de6-9355-b254-e09bc2a34b72/Ability2": "声波帷幕",
+        "7c8a4701-4de6-9355-b254-e09bc2a34b72/Ability1": "共振谐律",
+        "7c8a4701-4de6-9355-b254-e09bc2a34b72/Ultimate": "音脉强袭"
+      }
+    },
+    "1e58de9c-4950-5125-93e9-a0aee9f98746": {
+      "name": "奇乐",
+      "abilities": {
+        "1e58de9c-4950-5125-93e9-a0aee9f98746/Grenade": "纳米蜂群",
+        "1e58de9c-4950-5125-93e9-a0aee9f98746/Ability1": "自动哨兵",
+        "1e58de9c-4950-5125-93e9-a0aee9f98746/Ability2": "哨戒炮台",
+        "1e58de9c-4950-5125-93e9-a0aee9f98746/Ultimate": "全面封锁"
+      }
+    },
+    "95b78ed7-4637-86d9-7e41-71ba8c293152": {
+      "name": "海神",
+      "abilities": {
+        "95b78ed7-4637-86d9-7e41-71ba8c293152/Ability1": "狂潮",
+        "95b78ed7-4637-86d9-7e41-71ba8c293152/Grenade": "乱涌",
+        "95b78ed7-4637-86d9-7e41-71ba8c293152/Ability2": "海盾",
+        "95b78ed7-4637-86d9-7e41-71ba8c293152/Ultimate": "怒涛"
+      }
+    },
+    "efba5359-4016-a1e5-7626-b1ae76895940": {
+      "name": "维斯",
+      "abilities": {
+        "efba5359-4016-a1e5-7626-b1ae76895940/Ability1": "裁断",
+        "efba5359-4016-a1e5-7626-b1ae76895940/Ability2": "弧光玫瑰",
+        "efba5359-4016-a1e5-7626-b1ae76895940/Grenade": "剃刀藤蔓",
+        "efba5359-4016-a1e5-7626-b1ae76895940/Ultimate": "铁棘禁园"
+      }
+    },
+    "707eab51-4836-f488-046a-cda6bf494859": {
+      "name": "蝰蛇",
+      "abilities": {
+        "707eab51-4836-f488-046a-cda6bf494859/Ability1": "瘴云",
+        "707eab51-4836-f488-046a-cda6bf494859/Ability2": "毒幕",
+        "707eab51-4836-f488-046a-cda6bf494859/Grenade": "蛇吻",
+        "707eab51-4836-f488-046a-cda6bf494859/Ultimate": "蝰腹",
+        "707eab51-4836-f488-046a-cda6bf494859/Passive": "虺毒"
+      }
+    },
+    "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04": {
+      "name": "遐思",
+      "abilities": {
+        "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/Ability1": "灵光一念",
+        "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/Ability2": "念落星移",
+        "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/Grenade": "身随念动",
+        "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/Ultimate": "万念皆空",
+        "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/Passive": "念力"
+      }
+    },
+    "eb93336a-449b-9c1b-0a54-a891f7921d69": {
+      "name": "不死鸟",
+      "abilities": {
+        "eb93336a-449b-9c1b-0a54-a891f7921d69/Grenade": "火冒三丈",
+        "eb93336a-449b-9c1b-0a54-a891f7921d69/Ability1": "火热手感",
+        "eb93336a-449b-9c1b-0a54-a891f7921d69/Ability2": "闪光曲球",
+        "eb93336a-449b-9c1b-0a54-a891f7921d69/Ultimate": "再火一回",
+        "eb93336a-449b-9c1b-0a54-a891f7921d69/Passive": "心火不熄"
+      }
+    },
+    "92eeef5d-43b5-1d4a-8d03-b3927a09034b": {
+      "name": "禁灭",
+      "abilities": {
+        "92eeef5d-43b5-1d4a-8d03-b3927a09034b/Ability2": "噬源体",
+        "92eeef5d-43b5-1d4a-8d03-b3927a09034b/Grenade": "涡流折跃",
+        "92eeef5d-43b5-1d4a-8d03-b3927a09034b/Ultimate": "完全进化",
+        "92eeef5d-43b5-1d4a-8d03-b3927a09034b/Ability1": "裂变残片"
+      }
+    },
+    "41fb69c1-4189-7b37-f117-bcaf1e96f1bf": {
+      "name": "星礈",
+      "abilities": {
+        "41fb69c1-4189-7b37-f117-bcaf1e96f1bf/Ability1": "新星脉冲",
+        "41fb69c1-4189-7b37-f117-bcaf1e96f1bf/Ability2": "星云",
+        "41fb69c1-4189-7b37-f117-bcaf1e96f1bf/Grenade": "重力之阱",
+        "41fb69c1-4189-7b37-f117-bcaf1e96f1bf/Ultimate": "宇宙分裂",
+        "41fb69c1-4189-7b37-f117-bcaf1e96f1bf/Passive": "星界形态"
+      }
+    },
+    "9f0d8ba9-4140-b941-57d3-a7ad57c6b417": {
+      "name": "炼狱",
+      "abilities": {
+        "9f0d8ba9-4140-b941-57d3-a7ad57c6b417/Grenade": "振奋信标",
+        "9f0d8ba9-4140-b941-57d3-a7ad57c6b417/Ability1": "燃烧榴弹",
+        "9f0d8ba9-4140-b941-57d3-a7ad57c6b417/Ability2": "空投烟幕",
+        "9f0d8ba9-4140-b941-57d3-a7ad57c6b417/Ultimate": "天基光束"
+      }
+    },
+    "0e38b510-41a8-5780-5e8f-568b2a4f2d6c": {
+      "name": "壹决",
+      "abilities": {
+        "0e38b510-41a8-5780-5e8f-568b2a4f2d6c/Ability1": "稳态剥离",
+        "0e38b510-41a8-5780-5e8f-568b2a4f2d6c/Ultimate": "决斗通牒",
+        "0e38b510-41a8-5780-5e8f-568b2a4f2d6c/Ability2": "战斗心流",
+        "0e38b510-41a8-5780-5e8f-568b2a4f2d6c/Grenade": "绝对屏障",
+        "0e38b510-41a8-5780-5e8f-568b2a4f2d6c/Passive": "战斗心流"
+      }
+    },
+    "1dbf2edd-4729-0984-3115-daa5eed44993": {
+      "name": "暮蝶",
+      "abilities": {
+        "1dbf2edd-4729-0984-3115-daa5eed44993/Grenade": "虹吸",
+        "1dbf2edd-4729-0984-3115-daa5eed44993/Ability2": "霞染",
+        "1dbf2edd-4729-0984-3115-daa5eed44993/Ultimate": "化蝶",
+        "1dbf2edd-4729-0984-3115-daa5eed44993/Ability1": "整蛊"
+      }
+    },
+    "bb2a4828-46eb-8cd1-e765-15848195d751": {
+      "name": "霓虹",
+      "abilities": {
+        "bb2a4828-46eb-8cd1-e765-15848195d751/Ability2": "充能疾驰",
+        "bb2a4828-46eb-8cd1-e765-15848195d751/Ability1": "闪电弹球",
+        "bb2a4828-46eb-8cd1-e765-15848195d751/Grenade": "高速通道",
+        "bb2a4828-46eb-8cd1-e765-15848195d751/Ultimate": "超限暴走",
+        "bb2a4828-46eb-8cd1-e765-15848195d751/Passive": "蓄能电芯"
+      }
+    },
+    "7f94d92c-4234-0a36-9646-3a87eb8b5c89": {
+      "name": "夜露",
+      "abilities": {
+        "7f94d92c-4234-0a36-9646-3a87eb8b5c89/Grenade": "出其不意",
+        "7f94d92c-4234-0a36-9646-3a87eb8b5c89/Ability1": "攻其不备",
+        "7f94d92c-4234-0a36-9646-3a87eb8b5c89/Ability2": "不请自来",
+        "7f94d92c-4234-0a36-9646-3a87eb8b5c89/Ultimate": "神鬼不觉"
+      }
+    },
+    "df1cb487-4902-002e-5c17-d28e83e78588": {
+      "name": "幻棱",
+      "abilities": {
+        "df1cb487-4902-002e-5c17-d28e83e78588/Ability2": "溯流回光",
+        "df1cb487-4902-002e-5c17-d28e83e78588/Grenade": "光棱闪爆",
+        "df1cb487-4902-002e-5c17-d28e83e78588/Ability1": "光速飞跃",
+        "df1cb487-4902-002e-5c17-d28e83e78588/Ultimate": "时光修罗场"
+      }
+    },
+    "569fdd95-4d10-43ab-ca70-79becc718b46": {
+      "name": "贤者",
+      "abilities": {
+        "569fdd95-4d10-43ab-ca70-79becc718b46/Ability1": "薄冰",
+        "569fdd95-4d10-43ab-ca70-79becc718b46/Ability2": "逢春",
+        "569fdd95-4d10-43ab-ca70-79becc718b46/Grenade": "玉城",
+        "569fdd95-4d10-43ab-ca70-79becc718b46/Ultimate": "再起"
+      }
+    },
+    "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc": {
+      "name": "芮娜",
+      "abilities": {
+        "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/Ability1": "噬尽",
+        "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/Ability2": "逐散",
+        "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/Grenade": "睥睨",
+        "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/Ultimate": "女皇旨令",
+        "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/Passive": "魂息"
+      }
+    },
+    "8e253930-4c05-31dd-1b6c-968525494517": {
+      "name": "幽影",
+      "abilities": {
+        "8e253930-4c05-31dd-1b6c-968525494517/Ability1": "暗魇",
+        "8e253930-4c05-31dd-1b6c-968525494517/Ability2": "黑瘴",
+        "8e253930-4c05-31dd-1b6c-968525494517/Grenade": "践影",
+        "8e253930-4c05-31dd-1b6c-968525494517/Ultimate": "离魂"
+      }
+    },
+    "add6443a-41bd-e414-f6ad-e58d267f4e95": {
+      "name": "捷风",
+      "abilities": {
+        "add6443a-41bd-e414-f6ad-e58d267f4e95/Ability1": "凌空",
+        "add6443a-41bd-e414-f6ad-e58d267f4e95/Ability2": "逐风",
+        "add6443a-41bd-e414-f6ad-e58d267f4e95/Grenade": "瞬云",
+        "add6443a-41bd-e414-f6ad-e58d267f4e95/Ultimate": "飓刃",
+        "add6443a-41bd-e414-f6ad-e58d267f4e95/Passive": "飘移"
+      }
+    }
+  }
+}

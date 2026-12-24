@@ -1,0 +1,41 @@
+{
+  "format": "test_va.queue.v1",
+  "tasks": [
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_bend"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_main"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_garden"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_mid_bend"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_b_main"
+      }
+    },
+    {
+      "task_id": "move_to",
+      "params": {
+        "region_id": "summit_a_garden"
+      }
+    }
+  ]
+}

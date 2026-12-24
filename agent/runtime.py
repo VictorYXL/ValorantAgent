@@ -1,130 +1,470 @@
-"""Bounded, latest-only asynchronous control. All timestamps use a monotonic clock."""
-
-import threading
-from collections import deque
-from dataclasses import dataclass
-from time import monotonic, sleep
-
-
-@dataclass(frozen=True)
-class Timing:
-    history: tuple = (0.180, 0.120, 0.060, 0.0)
-    slot: float = 0.020  # Model time axis only; never a scheduling period.
-    timeout: float = 6.0
-    stall: float = 0.8
+import os
+import ctypes as c
+from ctypes import wintypes as w
+import time
+from pathlib import Path
+from agent.capture.recording import recorder
+from PIL import ImageGrab
 
 
-def run(capture, infer, act, guard, cancel, log, timing=Timing()):
-    """infer(history) -> a chunk. act(row, observation_time, generation) returns True on completion."""
-    start = monotonic()
-    stop = threading.Event()
+def bounds(u, hwnd):
+    rect, origin = w.RECT(), w.POINT()
+    if not u.GetClientRect(w.HWND(hwnd), c.byref(rect)) or not u.ClientToScreen(
+        w.HWND(hwnd), c.byref(origin)
+    ):
+        raise RuntimeError("Cannot read the game window")
+    if min(rect.right, rect.bottom) <= 0:
+        raise RuntimeError("Game window is not visible")
+    return origin.x, origin.y, origin.x + rect.right, origin.y + rect.bottom
+
+
+def capture(box):
+    return ImageGrab.grab(bbox=box, all_screens=True).convert("RGB")
+
+
+def rolling_actions(
+    rec, hwnd, base, check, log, trace, predict, goal, size, minimaps=None
+):
+    """Consume a fresh observation after each dispatched step."""
+    import threading
+    from utils.va_protocol import pack_feedback
+
+    limit = log.get("loop_timeout_s", 48)
+    if type(limit) not in (int, float) or not 0 < limit <= 60:
+        raise ValueError("Timeout must be in (0, 60] seconds")
+    log["loop_timeout_s"] = limit
+    latest = []
     cond = threading.Condition()
-    frames = deque()
-    errors = []
-    latest = None
-    ready = threading.Event()
-    plans = log.setdefault("plans", [])
-    log["ticks"] = []
+    log.update(
+        capture_source="WindowsCapture", frame_times=[], loop_start_s=base - rec.started
+    )
 
-    def worker(fn):
-        try:
-            fn()
-        except Exception as exc:
-            with cond:
-                errors.append(exc)
-                ready.set()
-                stop.set()
-                cond.notify_all()
-
-    def camera():
-        while not stop.is_set():
-            begin = monotonic()
-            guard()
-            frame = capture()
-            guard()
-            with cond:
-                frames.append((begin, frame))
-                while len(frames) > 1 and frames[1][0] <= begin - max(timing.history):
-                    frames.popleft()
-                cond.notify_all()
-            sleep(0)  # Yield to the consumer even for a nonblocking capture source.
-
-    def policy():
-        nonlocal latest
-        previous = -1.0
-        while not stop.is_set():
-            with cond:
-                cond.wait_for(
-                    lambda: stop.is_set() or (frames and frames[-1][0] > previous),
-                    timeout=0.05,
-                )
-                if stop.is_set():
-                    return
-                if not frames or frames[-1][0] <= previous:
-                    continue
-                previous = frames[-1][0]
-                selected = [
-                    next(
-                        (x for x in reversed(frames) if x[0] <= previous - delay),
-                        frames[0],
-                    )
-                    for delay in timing.history
-                ]
-            begin = monotonic()
-            chunk = infer([x[1] for x in selected])
-            end = monotonic()
-            if not len(chunk):
-                raise ValueError("Empty action chunk")
-            with cond:
-                plans.append(
-                    dict(
-                        observed=previous - start,
-                        ms=(end - begin) * 1000,
-                        ready=end - start,
-                        history=[x[0] - start for x in selected],
-                        chunk=chunk,
-                    )
-                )
-                latest = (len(plans), previous, chunk)
-                cond.notify_all()
-                ready.set()
-
-    threads = [
-        threading.Thread(target=worker, args=(fn,), daemon=True)
-        for fn in (camera, policy)
-    ]
-    for t in threads:
-        t.start()
-    try:
-        deadline = start + timing.timeout
-        last = 0
-        while True:
-            ready.wait(0.01)
-            if cancel.is_set():
-                raise InterruptedError("已取消")
-            guard()
-            with cond:
-                if errors:
-                    raise errors[0]
-                ready.clear()
-                plan = latest
-            now = monotonic()
-            if now >= deadline:
-                raise TimeoutError("任务超时，停止发送")
-            if now - (plan[1] if plan else start) > timing.stall:
-                raise TimeoutError("采集或推理超时")
-            if plan is None or plan[0] == last:
-                continue
-            last, stamp, chunk = plan
-            i = int((now - stamp) / timing.slot)
-            if 0 <= i < len(chunk):
-                log["ticks"].append([now - start, last, i])
-                if act(chunk[i], stamp, last):
-                    return
-    finally:
-        stop.set()
+    def publish(now, rgb, minimap=None):
         with cond:
-            cond.notify_all()
-        for t in threads:
-            t.join()
-        log["runtime_s"] = monotonic() - start
+            if now >= base:
+                latest[:] = [(now, rgb, minimap)]
+                log["frame_times"].append(now - rec.started)
+                cond.notify_all()
+
+    control = None
+    history = []
+    prev = None
+
+    after = base
+    controls = log.get("protocol") == "controls_v1"
+    if controls:
+        predict.reset()
+    publish.wants_minimap = (
+        controls and getattr(predict, "wants_minimap", False) is True
+    )
+    publish.scene_size = (
+        getattr(predict, "scene_size", None) if publish.wants_minimap else None
+    )
+    rec.on_rgb = publish
+    try:
+        if rec.data["source"] == "log_only":
+            control = rec.start_capture(hwnd)
+        while True:
+            check()
+            now = time.monotonic()
+            if now - base >= limit:
+                raise TimeoutError("Control loop timed out")
+            if rec.data.get("video_error"):
+                raise RuntimeError(rec.data["video_error"])
+            with cond:
+                if now - (latest[0][0] if latest else base) > 1:
+                    raise TimeoutError("No new capture frame")
+                if not latest or latest[0][0] < after:
+                    cond.wait(0.015)
+                    continue
+                current = latest[0]
+            stamp = current[0]
+            inputs = [prev or current, current]
+            prev = current
+            rgb = (
+                current[1]
+                if controls
+                else pack_feedback(history, inputs[0][1], current[1])
+            )
+            begin = time.monotonic()
+            if publish.wants_minimap:
+                if current[2] is None:
+                    raise RuntimeError("Missing synchronized minimap")
+                options = {"minimap_bgr": current[2]}
+                if getattr(predict, "wants_capture_stamp", False) is True:
+                    options["stamp"] = stamp
+                action = predict(rgb, goal, **options)
+            else:
+                action = predict(rgb, goal)
+            ready = time.monotonic()
+            if publish.wants_minimap and log.get("record", True):
+                nav = getattr(getattr(predict, "model", None), "nav", None)
+                observation = getattr(nav, "observation_log", None)
+                if observation is not None:
+                    action["navigation_observation"] = observation
+            check()
+            if ready - base >= limit:
+                raise TimeoutError("Control loop timed out")
+            action.update(
+                time=stamp - base,
+                observed=stamp - rec.started,
+                history=[t - base for t, *_ in inputs],
+                executed=history.copy(),
+                ms=round(1000 * (ready - begin), 2),
+                ready_s=ready - rec.started,
+                generation=len(log["plans"]) + 1,
+            )
+            log["plans"].append(action)
+            if log.get("record", True):
+                trace.append(rgb)
+                if minimaps is not None and publish.wants_minimap:
+                    minimaps.append(current[2].copy())
+            if action["op"] == "done":
+                return
+
+            def on_press(kind):
+                history.append(kind)
+                del history[:-3]
+
+            for part in action["parts"]:
+                if part["op"] == "move":
+                    pos = part["point"]
+                    part["xy"] = [
+                        round(x * w / d) for x, w, d in zip(pos, size, (960, 540))
+                    ]
+                part.update(
+                    time=stamp - base,
+                    generation=action["generation"],
+                    dispatch_s=time.monotonic() - rec.started,
+                )
+                yield part, on_press
+            after = max(stamp + 0.1, time.monotonic())
+            # Give a fresh 80 ms motion trajectory time to reach the device.
+            if action.get("demo", {}).get("mode") == "visual_tracking":
+                after = max(after, part["dispatch_s"] + rec.started + 0.09)
+    finally:
+        rec.on_rgb = None
+        if control is not None:
+            control.stop()
+
+
+def session(folder, job, goal, u, hwnd, cancel, predict):
+    rec = None
+    log = dict(**job, goal_v1=goal, events=[], model=folder.name)
+    pico = None
+    start = time.monotonic()
+
+    def check():
+        if cancel.is_set() or u.GetForegroundWindow() != hwnd or bounds(u, hwnd) != box:
+            raise InterruptedError("Cancelled or game window changed")
+
+    try:
+        box = bounds(u, hwnd)
+        check()
+        image = capture(box)
+        check()
+        log["box"] = box
+        rec = (
+            recorder.begin(folder, hwnd, image)
+            if job.get("record", True)
+            else recorder.log_only(folder)
+        )
+        folder = rec.folder
+        log["start_s"] = max(0, round(start - rec.started, 4))
+        components = getattr(predict, "components", None)
+        if isinstance(components, dict):
+            log["navigation_components"] = dict(components)
+        rolling = job.get("loop", False)
+        trace = []
+        minimaps = [] if os.getenv("VA_RECORD_MINIMAP") == "1" else None
+        if rolling:
+            log.update(plans=[], points=[], raw=[])
+        else:
+            before = time.monotonic()
+            actions, log["raw"] = predict(image, goal)
+            log["inference_ms"] = round((time.monotonic() - before) * 1000, 1)
+            log["actions"] = actions
+            log["points"] = [
+                actions[i - 1]["xy"]
+                for i, a in enumerate(actions)
+                if a["op"] == "click"
+            ]
+        check()
+        if job["execute"]:
+            from agent.execution.pico_io import PicoExecutor
+
+            pico = PicoExecutor.open(job.get("pico_port", "COM4"))
+            target = None
+
+            def offset():
+                pos = w.POINT()
+                if not u.GetCursorPos(c.byref(pos)):
+                    raise RuntimeError("Cannot read cursor position")
+                return target[0] - pos.x, target[1] - pos.y
+
+            base = time.monotonic()
+
+            from contextlib import closing, nullcontext
+
+            stream = (
+                closing(
+                    rolling_actions(
+                        rec,
+                        hwnd,
+                        base,
+                        check,
+                        log,
+                        trace,
+                        predict,
+                        goal,
+                        image.size,
+                        minimaps,
+                    )
+                )
+                if rolling
+                else nullcontext((a, None) for a in actions)
+            )
+            held = set()
+            motion = None
+            if (
+                rolling
+                and log.get("protocol") == "controls_v1"
+                and getattr(predict, "continuous_motion", False) is True
+            ):
+                from agent.execution.continuous_motion import Motion
+
+                motion = Motion(pico, check)
+            with stream as sequence, closing(motion) if motion else nullcontext():
+                for action, on_press in sequence:
+                    cancel.wait(max(0, base + action["time"] - time.monotonic()))
+                    check()
+                    op = action["op"]
+                    if op == "controls":
+                        from agent.execution.control_protocol import dispatch
+
+                        if motion:
+                            motion.submit(held, action)
+                        else:
+                            dispatch(pico, held, action, check)
+                    elif op == "move":
+                        x, y = action["xy"]
+                        if not (0 <= x < image.width and 0 <= y < image.height):
+                            raise ValueError("Pointer target outside the window")
+                        target = box[0] + int(x), box[1] + int(y)
+                        if pico:
+                            for _ in range(60):
+                                check()
+                                dx, dy = offset()
+                                if max(abs(dx), abs(dy)) <= 3:
+                                    break
+
+                                def step(v):
+                                    return max(-60, min(60, round(v / 3)))
+
+                                pico.request(
+                                    pico.protocol.encode_mouse_move(step(dx), step(dy))
+                                )
+                                cancel.wait(0.008)
+                            else:
+                                raise RuntimeError(
+                                    "Pico missed target, click cancelled"
+                                )
+                    elif op in ("B", "click"):
+                        if op == "click" and (
+                            (not rolling and target is None)
+                            or (target is not None and max(map(abs, offset())) > 4)
+                        ):
+                            raise RuntimeError("Unconfirmed target, click cancelled")
+
+                        if rolling and pico:
+                            cursor = w.POINT()
+                            if u.GetCursorPos(c.byref(cursor)):
+                                action["cursor_before_press"] = [
+                                    cursor.x - box[0],
+                                    cursor.y - box[1],
+                                ]
+
+                        def send(up):
+                            if pico:
+                                if op == "B":
+                                    pico.send_key("B", not up)
+                                else:
+                                    pico.request(
+                                        pico.protocol.encode_mouse_btn("left", not up)
+                                    )
+
+                        try:
+                            send(False)
+                            if on_press is not None:
+                                on_press(op)
+                            cancel.wait(0.035)
+                        finally:
+                            send(True)
+                    else:
+                        raise ValueError(op)
+                    log["events"].append(
+                        dict(
+                            action,
+                            elapsed=time.monotonic() - start,
+                            completed_s=rec.elapsed(),
+                        )
+                    )
+
+        check()
+    except Exception as exc:
+        log["error"] = str(exc)
+        if "plans" not in log or not isinstance(exc, TimeoutError):
+            raise
+    finally:
+        if pico:
+            try:
+                pico.__exit__(None, None, None)
+            except Exception as exc:
+                log["release_error"] = str(exc)
+                cancel.set()
+        if rec and log.get("plans") is not None:
+            skip = getattr(cancel, "skipping", None)
+            if skip is not None and skip.is_set():
+                log["termination"] = "skipped"
+            elif cancel.is_set():
+                log["termination"] = "cancelled"
+            elif log.get("error"):
+                log["termination"] = (
+                    "timeout"
+                    if log["error"].startswith("Control loop timed out")
+                    else "interrupted"
+                )
+            elif log["plans"] and log["plans"][-1]["op"] == "done":
+                demo = log["plans"][-1].get("demo", {})
+                log["termination"] = (
+                    "pickup_prompt"
+                    if demo.get("state") == "pickup_prompt"
+                    else (
+                        "contact_review"
+                        if demo.get("mode") == "visual_tracking"
+                        else "timed_action_end" if demo else "model_done"
+                    )
+                )
+            else:
+                log["termination"] = "interrupted"
+            plans = log["plans"]
+            log["inference_ms"] = round(
+                sum(x["ms"] for x in plans) / max(1, len(plans)), 2
+            )
+
+            def hz(ts):
+                return (
+                    round((len(ts) - 1) / (ts[-1] - ts[0]), 1)
+                    if len(ts) > 1 and ts[-1] > ts[0]
+                    else 0
+                )
+
+            log["capture_hz"] = hz(log.get("frame_times", []))
+            log["observation_hz"] = hz([plan["observed"] for plan in plans])
+            if trace:
+                import numpy as np
+
+                name = f"inputs_{time.monotonic_ns()}.npy"
+                try:
+                    np.save(rec.folder / name, np.stack(trace))
+                    log["input_trace"] = name
+                    if minimaps:
+                        if len(minimaps) != len(trace):
+                            raise ValueError("Minimap and input frame counts differ")
+                        mini_name = "minimap_" + name
+                        np.save(rec.folder / mini_name, np.stack(minimaps))
+                        log["minimap_trace"] = mini_name
+                except Exception as exc:
+                    log["trace_error"] = str(exc)
+        if rec:
+            with recorder.lock:
+                log["end_s"] = rec.elapsed()
+                rec.data["tasks"].append(log)
+                rec.save()
+    if rolling:
+        return dict(
+            loop=True,
+            error=log.get("error"),
+            capture_hz=log["capture_hz"],
+            observation_hz=log["observation_hz"],
+            ms=log["inference_ms"],
+            events=len(log["events"]),
+            count=len(plans),
+            plans=plans,
+            ops=[e["op"] for e in log["events"]],
+        )
+    moves = [a["xy"] for a in actions if a["op"] == "move"]
+    return dict(
+        ms=log["inference_ms"],
+        events=len(log["events"]),
+        point=moves[-1] if moves else None,
+        points=log["points"],
+        width=image.width,
+        height=image.height,
+        raw=log["raw"],
+        ops=[a["op"] for a in actions],
+    )
+
+
+class _WarmPredictor:
+    """Keep navigation warmup and all calls on the same worker across tasks."""
+
+    def __init__(self, loader, model):
+        from concurrent.futures import ThreadPoolExecutor
+
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="navigation")
+        try:
+            self.policy = self.pool.submit(loader, model).result()
+        except BaseException:
+            self.close()
+            raise
+
+    def __getattr__(self, name):
+        return getattr(self.policy, name)
+
+    def reset(self):
+        return self.pool.submit(self.policy.reset).result()
+
+    def __call__(self, *args, **kwargs):
+        return self.pool.submit(self.policy, *args, **kwargs).result()
+
+    def close(self):
+        self.pool.shutdown(wait=True)
+
+
+def prepare(model, u):
+    from agent.va.observer_policy import load_policy
+
+    from agent.va.model_catalog import read_package
+
+    package = read_package(model)
+    predict = (
+        _WarmPredictor(load_policy, model)
+        if (model / "navigation.json").is_file()
+        else load_policy(model)
+    )
+
+    def run(job, hwnd, cancel):
+        protocol = package.protocol
+        if protocol == "unified_v1":
+            ids = job["goal_ids"]
+            rows = ids if isinstance(ids[0], list) else [ids]
+            package.encode_group(rows)
+            protocol = "controls_v1" if predict.is_navigation(rows[0]) else "waypoints"
+            predict.reset()
+        folder = (
+            Path(__file__).resolve().parents[2] / "others/experiments/va" / model.name
+        )
+        return session(
+            folder,
+            dict(job, loop=package.rolling, protocol=protocol),
+            job["goal_ids"],
+            u,
+            hwnd,
+            cancel,
+            predict,
+        )
+
+    if isinstance(predict, _WarmPredictor):
+        run.close = predict.close
+    return run

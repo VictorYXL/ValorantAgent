@@ -1,0 +1,124 @@
+"""Model packages contain data only. Protocols are implemented by the launcher."""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from utils import task_codec as codec
+
+
+@dataclass(frozen=True)
+class Package:
+    path: Path
+    goals: dict
+    protocol: str
+    expected: str | None = None
+    sequences: tuple = ()
+
+    def encode_group(self, rows):
+        if len(rows) == 1 and rows[0] in self.goals.values():
+            return rows[0]
+        for names, encoded in self.sequences:
+            if [self.goals[name] for name in names] == rows:
+                return list(encoded)
+        raise ValueError("Unsupported goal combination")
+
+    @property
+    def rolling(self):
+        return self.protocol in ("waypoints", "controls_v1", "unified_v1")
+
+    @property
+    def limit(self):
+        return (
+            3
+            if self.protocol == "visit"
+            else max((len(k) for k, _ in self.sequences), default=1)
+        )
+
+    @property
+    def choices(self):
+        return [codec.decode(row) for row in self.goals.values()]
+
+
+def read_package(path):
+    if (path / "demo.json").exists():
+        raise ValueError("Legacy demonstration package")
+    if not (path / "policy.pt").is_file():
+        raise ValueError("Missing policy.pt")
+    goals = json.loads((path / "goals.json").read_text("utf-8-sig"))
+    if not isinstance(goals, dict) or not goals:
+        raise ValueError("Expected nonempty goals.json")
+    # Only pre-manifest open-loop packages require compatibility defaults.
+    meta = path / "model.json"
+    if meta.is_file():
+        config = json.loads(meta.read_text("utf-8-sig"))
+    else:
+        config = {
+            "protocol": {"va_v0.1": "sequence", "va_e1": "visit"}.get(
+                path.name, "waypoints"
+            )
+        }
+    if not isinstance(config, dict) or config.get("protocol") not in (
+        "waypoints",
+        "controls_v1",
+        "unified_v1",
+        "sequence",
+        "visit",
+    ):
+        raise ValueError("Unsupported action protocol")
+    sequences = {}
+    entries = config.get("sequences", [])
+    if not isinstance(entries, list):
+        raise ValueError("Expected a list of goal sequences")
+    for entry in entries:
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("names"), list)
+            or not isinstance(entry.get("ids"), list)
+        ):
+            raise ValueError("Invalid goal sequence")
+
+        names = tuple(entry["names"])
+        ids = tuple(entry["ids"])
+        if (
+            config["protocol"] not in ("waypoints", "unified_v1")
+            or not 2 <= len(names) <= 3
+            or any(not isinstance(k, str) for k in names)
+            or names in sequences
+            or ids in sequences.values()
+            or list(ids) in goals.values()
+            or any(k not in goals for k in names)
+            or len(ids) != 7
+            or any(
+                type(i) is not int or not 0 <= i < bound
+                for i, bound in zip(ids, (9, 153, 4, 326, 132, 6, 326))
+            )
+        ):
+            raise ValueError("Invalid goal sequence encoding")
+        sequences[names] = ids
+    package = Package(
+        path, goals, config["protocol"], config.get("sha256"), tuple(sequences.items())
+    )
+    if any(not isinstance(row, list) for row in goals.values()):
+        raise ValueError("Expected goal vectors")
+    for choice in package.choices:
+        if not package.rolling and choice["task_id"] != "buy":
+            raise ValueError("Open-loop packages support purchases only")
+    return package
+
+
+def discover(root):
+    packages = {}
+    for path in root.iterdir():
+        if not path.is_dir() or not (path / "goals.json").is_file():
+            continue
+        try:
+            packages[path.name] = read_package(path)
+        except (OSError, ValueError, TypeError, KeyError, IndexError) as exc:
+            print(f"Skipping {path.name}: {exc}")
+    return dict(
+        sorted(
+            packages.items(),
+            key=lambda pair: (pair[1].rolling, pair[0].casefold()),
+            reverse=True,
+        )
+    )

@@ -1,9 +1,17 @@
 [project]
 name = "framepilot"
 version = "0.1.0"
-description = "Collect gameplay, align action labels, train visual policies, and evaluate recorded or live decisions."
-requires-python = ">=3.12"
-dependencies = ["av>=16", "httpx>=0.27", "pillow>=11.2.1", "windows-capture==2.0.1; sys_platform == 'win32'"]
+description = "Train visual policies and run the VA task console."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=1.26",
+    "opencv-python>=4.10",
+    "pillow>=11.2.1",
+    "pydantic>=2.10,<3",
+    "scipy>=1.13",
+    "torch>=2.14,<2.15",
+    "windows-capture==2.0.1; sys_platform == 'win32'",
+]
 
 [project.optional-dependencies]
-copilot = ["github-copilot-sdk==1.0.11"]
+train = ["av>=16", "pandas>=2.2"]
