@@ -59,9 +59,11 @@ class AtlasScenePolicy(ScenePolicy):
         if "perception" in data:
             from .perception import LandmarkMatcher, Perception
 
-            if data["perception"] != "segmented_root_v1":
+            if data["perception"] not in ("segmented_root_v1", "raw_root_v2"):
                 raise ValueError("Unsupported minimap perception format")
-            player.perception = Perception(path, self.device, data["bearing_threshold"])
+            player.perception = Perception(
+                path, self.device, data["bearing_threshold"], raw=data["perception"] == "raw_root_v2"
+            )
             for reference in self.nav.index.references.values():
                 reference.matcher = LandmarkMatcher(reference)
         memory = data.get("recovery_memory", 1)

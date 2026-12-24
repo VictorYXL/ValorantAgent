@@ -26,22 +26,27 @@ class LandmarkMatcher:
 
 
 class Perception:
-    def __init__(self, path, device, threshold):
+    def __init__(self, path, device, threshold, *, raw=False):
         if not 0 < threshold <= 1:
             raise ValueError("Invalid bearing threshold")
         self.threshold = threshold
         self.device = device
-        self.segment = torch.jit.load(
-            str(path / "segment.pt"), map_location=device
-        ).eval()
+        self.segment = None
+        if not raw:
+            self.segment = torch.jit.load(
+                str(path / "segment.pt"), map_location=device
+            ).eval()
         self.vote = torch.jit.load(str(path / "bearing.pt"), map_location="cpu").eval()
         with torch.inference_mode():
             for _ in range(3):
-                self.segment(torch.zeros(1, 3, 384, 384, device=device))
+                if self.segment is not None:
+                    self.segment(torch.zeros(1, 3, 384, 384, device=device))
                 self.vote(torch.zeros(1, 3, 32, 32))
 
     @torch.inference_mode()
     def geometry(self, image):
+        if self.segment is None:
+            return image
         x = torch.from_numpy(image).to(self.device).permute(2, 0, 1)[None].float() / 255
         prob = self.segment(x)[0, 0].sigmoid().cpu().numpy()
         return cv2.cvtColor((prob * 180).astype("uint8"), cv2.COLOR_GRAY2BGR)
@@ -51,11 +56,10 @@ class Perception:
         x, y = int(peak.real), int(peak.imag)
         if not (16 <= x < image.shape[1] - 16 and 16 <= y < image.shape[0] - 16):
             return None, 0.0
-        patch = (
-            torch.from_numpy(image[y - 16 : y + 16, x - 16 : x + 16])
-            .permute(2, 0, 1)[None]
-            .float()
-            / 255
-        )
+        if self.segment is None:
+            crop = cv2.getRectSubPix(image, (32, 32), (float(peak.real), float(peak.imag)))
+        else:
+            crop = image[y - 16 : y + 16, x - 16 : x + 16]
+        patch = torch.from_numpy(crop).permute(2, 0, 1)[None].float() / 255
         v = self.vote(patch)[0]
         return float(np.rad2deg(np.arctan2(v[1].item(), v[0].item()))), float(v.norm())
