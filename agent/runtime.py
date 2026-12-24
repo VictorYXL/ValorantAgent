@@ -3,6 +3,7 @@ from ctypes import wintypes as w
 import time
 from pathlib import Path
 from agent.capture.recording import recorder
+from agent import repo_snapshot
 from PIL import ImageGrab
 
 
@@ -147,7 +148,7 @@ def rolling_actions(
             control.stop()
 
 
-def session(folder, job, goal, u, hwnd, cancel, predict):
+def session(folder, job, goal, u, hwnd, cancel, predict, captured):
     rec = None
     log = dict(**job, goal_v1=goal, events=[], model=folder.name)
     pico = None
@@ -168,6 +169,7 @@ def session(folder, job, goal, u, hwnd, cancel, predict):
             if job.get("record", True)
             else recorder.log_only(folder)
         )
+        repo_snapshot.attach(rec, captured)
         folder = rec.folder
         log["start_s"] = max(0, round(start - rec.started, 4))
         components = getattr(predict, "components", None)
@@ -443,6 +445,8 @@ def prepare(model, u):
         else load_policy(model)
     )
 
+    captured = repo_snapshot.snapshot()
+
     def run(job, hwnd, cancel):
         protocol = package.protocol
         if protocol == "unified_v1":
@@ -462,6 +466,7 @@ def prepare(model, u):
             hwnd,
             cancel,
             predict,
+            captured,
         )
 
     if isinstance(predict, _WarmPredictor):
