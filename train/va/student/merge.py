@@ -12,6 +12,34 @@ import torch
 from agent.va.model_catalog import read_package
 
 
+def compact(head):
+    """Remove disconnected units and share identical affine inputs before SiLU."""
+    layers = list(head.children())
+    for i in (2, 0):
+        layer, following = layers[i], layers[i + 2]
+        used = following.weight.ne(0).any(dim=0)
+        if not used.any():
+            used[0] = True
+        layer.weight.set_(layer.weight[used])
+        layer.bias.set_(layer.bias[used])
+        following.weight.set_(following.weight[:, used].contiguous())
+    for i in (0, 2):
+        layer, following = layers[i], layers[i + 2]
+        affine = torch.cat([layer.weight, layer.bias[:, None]], dim=1)
+        unique, indices = torch.unique(affine, dim=0, return_inverse=True)
+        if len(unique) == len(affine):
+            continue
+        # Retain first-use order to limit changes in floating-point accumulation.
+        first = indices.new_full((len(unique),), len(indices))
+        first.scatter_reduce_(0, indices, torch.arange(len(indices)), reduce="amin")
+        order = first.argsort()
+        combined = following.weight.new_zeros(following.weight.size(0), len(unique))
+        combined.index_add_(1, indices, following.weight)
+        layer.weight.set_(unique[order, :-1].contiguous())
+        layer.bias.set_(unique[order, -1].contiguous())
+        following.weight.set_(combined[:, order].contiguous())
+
+
 @torch.no_grad()
 def merge(source, donor, output, rows):
     if output.exists():
@@ -77,6 +105,7 @@ def merge(source, donor, output, rows):
             merged = torch.cat([param, src])
         param.set_(merged)
 
+    compact(heads[0])
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp) / "package"

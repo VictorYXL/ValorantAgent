@@ -127,7 +127,9 @@ python -m train.va.student.merge ../models/va/v0.4_e4 ../others/head-only-studen
 
 Rows are zero-based. The first package supplies the other outputs and all
 navigation assets. The exporter combines both MLPs into one wider network
-and checks its outputs after serialization. Each merge adds hidden units.
+and checks its outputs after serialization. The exporter removes unused
+units and combines identical affine units. Distinct new weights can still
+increase the hidden width.
 The standard fine-tuning command above can also change shared layers, so
 its output may fail the compatibility checks. Validate the merged package
 on separate recordings before deployment.
