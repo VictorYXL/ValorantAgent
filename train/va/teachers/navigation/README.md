@@ -113,3 +113,14 @@ the environment before starting Python and pass --deterministic to
 train_segment. Keep the seed, input ordering, hardware and software stack
 fixed. This option can slow training and raises an error when deterministic
 kernels are unavailable. It does not reproduce prior nondeterministic runs.
+
+### Capture augmentation
+
+For the e7 bearing recipe, add `--capture-augmentation` to each vector
+training command above. Keep the same four seeds and use fresh run paths.
+The trainer samples quarter turns and integer translations for 25% of
+training crops to avoid resampling fine detail. It also varies sharpness
+with a 3 × 3 local average and a residual weight sampled from −0.15 to 0.65.
+Validation and runtime preprocessing stay unchanged. Assess both recorded
+video and synchronized live crops because compression can affect confidence.
+Reproducing a run requires the same ordered crop data and training settings.

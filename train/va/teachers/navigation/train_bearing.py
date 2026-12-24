@@ -53,12 +53,20 @@ def run(args):
     def rand(n):
         return torch.rand(n, 1, 1, device=device)
 
-    def batch(ix, occlusion):
+    def batch(ix, occlusion, *, capture=False):
         n = len(ix)
         delta = rand(n) * 6.283185
         scale = 0.94 + 0.12 * rand(n)
         u = (x + rand(n) * 3 - 1.5) * scale
         v = (y + rand(n) * 3 - 1.5) * scale
+        if capture:
+            # Keep some crops aligned to the source pixel grid.
+            native = rand(n) < 0.25
+            delta = torch.where(
+                native, (delta / (torch.pi / 2)).round() * (torch.pi / 2), delta
+            )
+            u = torch.where(native, x + (rand(n) * 2 - 1).round(), u)
+            v = torch.where(native, y + (rand(n) * 2 - 1).round(), v)
         a = delta.cos()
         b = delta.sin()
         grid = torch.stack([a * u + b * v + 0.5, a * v - b * u + 0.5], -1) / 24
@@ -72,6 +80,10 @@ def run(args):
             ) & (rand(n) < 0.7)
             color = torch.rand(n, 3, 1, 1, device=device)
             patch = torch.where(mask[:, None], color, patch)
+        if capture:
+            strength = torch.rand(n, 1, 1, 1, device=device) * 0.8 - 0.15
+            blurred = F.avg_pool2d(patch, 3, 1, 1, count_include_pad=False)
+            patch = (patch + strength * (patch - blurred)).clamp(0, 1)
         patch = patch * (0.85 + 0.3 * rand(n)[:, None]) + torch.randn_like(patch) * 0.02
         angle = angles[ix] + delta.flatten()
         return patch, torch.stack([angle.cos(), angle.sin()], 1)
@@ -96,7 +108,7 @@ def run(args):
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
     for step in range(args.steps):
         ix = tr[torch.randint(len(tr), (128,), device=device)]
-        a, b = batch(ix, True)
+        a, b = batch(ix, True, capture=args.capture_augmentation)
         neg = a[:32].clone()
         neg[:, :, 4:28, 4:28] = torch.rand(32, 3, 1, 1, device=device)
         pred = net(torch.cat([a, neg]))
@@ -183,4 +195,9 @@ if __name__ == "__main__":
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--seed", type=int, default=257)
     parser.add_argument("--loss", choices=["unit", "vector"], default="unit")
+    parser.add_argument(
+        "--capture-augmentation",
+        action="store_true",
+        help="Mix pixel-aligned crops and random sharpness during training only.",
+    )
     run(parser.parse_args())
