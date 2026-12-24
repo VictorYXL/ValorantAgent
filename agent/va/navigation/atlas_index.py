@@ -46,6 +46,7 @@ class AtlasIndex:
                         descriptors=extractor.descriptors,
                     )
                     self._secondary = CenteredLocator(ref)
+                    self._secondary.channel_spread_limit = extractor.channel_spread_limit
                     self._secondary.cutoff = 95
                     self._pool = ThreadPoolExecutor(1, thread_name_prefix="atlas")
                 job = self._pool.submit(self._secondary.features, image, extractor.mask)

@@ -56,6 +56,11 @@ class AtlasScenePolicy(ScenePolicy):
                 ArrivalEvidence(r["xy"], r["labels"], len(names)),
             )
         self.nav = AtlasPlanner(resources, player)
+        limit = data.get("channel_spread_limit", 25)
+        if type(limit) is not int or not 1 <= limit <= 256:
+            raise ValueError("Invalid minimap channel spread limit")
+        for reference in self.nav.index.references.values():
+            reference.channel_spread_limit = limit
         if "perception" in data:
             from .perception import LandmarkMatcher, Perception
 

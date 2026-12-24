@@ -17,6 +17,7 @@ class Pose:
 
 class CenteredLocator:
     cutoff = 80
+    channel_spread_limit = 25
     ratio = 0.8
     minimum = 10
 
@@ -49,7 +50,7 @@ class CenteredLocator:
             gray = cv.multiply(gray, image[:, :, 3], scale=1 / 255)
         b, g, r = cv.split(image[:, :, :3])
         spread = cv.subtract(cv.max(cv.max(b, g), r), cv.min(cv.min(b, g), r))
-        edges = ((spread < 25) & (gray > self.cutoff)).astype("uint8") * 255
+        edges = ((spread < self.channel_spread_limit) & (gray > self.cutoff)).astype("uint8") * 255
         points, descriptors = self.sift.detectAndCompute(edges, mask)
         return np.array([p.pt for p in points]), descriptors
 
