@@ -17,6 +17,7 @@ class AtlasScenePolicy(ScenePolicy):
             True,
             True,
             fuse_orientation=data.get("fuse_orientation") is True,
+            refine_bearing_crop=data.get("refine_bearing_crop") is True,
             arrow_weight=data.get("arrow_weight", 0.0),
             center_prior_cells=data.get("center_prior_cells", 0.0),
         )

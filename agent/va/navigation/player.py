@@ -18,7 +18,9 @@ class PlayerLocator:
         arrow_weight=0.0,
         center_prior_cells=0.0,
         fuse_orientation=False,
+        refine_bearing_crop=False,
     ):
+        self.refine_bearing_crop = refine_bearing_crop
         self.orientation = None
         if fuse_orientation:
             from .orientation import Orientation
@@ -91,7 +93,23 @@ class PlayerLocator:
             confidence = -np.expm1(-0.5 * (abs(offset) / sigma) ** 4)
             position = complex(anchor.x, anchor.y) + offset * rotation * confidence
         if self.perception is not None:
-            angle, conf = self.perception.bearing(image, uv[score.argmax()])
+            winner = score.argmax()
+            crop = uv[winner]
+            if self.refine_bearing_crop:
+                # Refine only the orientation patch, preserving the pose used for arrival.
+                u, v = x[winner], y[winner]
+                left, top = max(0, u - 5), max(0, v - 5)
+                grid = heat.reshape(*heat.shape[-2:])
+                patch = grid[top : v + 6, left : u + 6].cpu().numpy()
+                weights = np.exp(patch - patch.max())
+                yy, xx = np.indices(patch.shape)
+                cells = xx + left + 1j * (yy + top)
+                crop = (
+                    (cells * weights).sum()
+                    / weights.sum()
+                    * (image.shape[1] / heat.shape[-1])
+                )
+            angle, conf = self.perception.bearing(image, crop)
             self.heading_valid = angle is not None and conf > self.perception.threshold
             self.heading_log = dict(source="vector", angle=angle, conf=conf)
             heading = anchor.heading_deg + (angle if self.heading_valid else 0.0)
