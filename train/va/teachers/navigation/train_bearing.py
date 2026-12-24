@@ -101,11 +101,14 @@ def run(args):
         neg[:, :, 4:28, 4:28] = torch.rand(32, 3, 1, 1, device=device)
         pred = net(torch.cat([a, neg]))
         z = pred[:128]
-        loss = (
-            (1 - F.cosine_similarity(z, b)).mean()
-            + 0.3 * (z.norm(dim=1) - 1).square().mean()
-            + pred[128:].square().mean()
-        )
+        angular = 1 - F.cosine_similarity(z, b)
+        if args.loss == "vector":
+            positive = (angular.clamp_min(0) + 0.01).sqrt().mean() + (
+                z - b
+            ).square().mean()
+        else:
+            positive = angular.mean() + 0.3 * (z.norm(dim=1) - 1).square().mean()
+        loss = positive + pred[128:].square().mean()
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -179,4 +182,5 @@ if __name__ == "__main__":
     parser.add_argument("--steps", type=int, default=3000)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     parser.add_argument("--seed", type=int, default=257)
+    parser.add_argument("--loss", choices=["unit", "vector"], default="unit")
     run(parser.parse_args())

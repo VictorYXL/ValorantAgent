@@ -86,13 +86,21 @@ The reported IoU measures a synthetic batch with held-out backgrounds.
 ```sh
 python -m train.va.teachers.navigation.train_segment backgrounds.npz segment.pt --atlas a.png b.png
 for seed in 257 258 259 260; do
-  python train/va/teachers/navigation/train_bearing.py crops "run$seed" --seed "$seed"
+  python train/va/teachers/navigation/train_bearing.py crops "run$seed" --seed "$seed" --loss vector
 done
 python -m train.va.teachers.navigation.export_perception base_package candidate \
   --atlas a.png b.png --segment segment.pt \
   --bearing run257/bearing.pt run258/bearing.pt run259/bearing.pt run260/bearing.pt \
   --threshold 0.7780621
 ```
+
+Use the vector objective for the segmented package recipe. It combines a
+smoothed angular penalty with squared error on the predicted vector. The
+default unit objective keeps the original cosine and unit length penalties.
+Both train on masked negatives. The trainer's 0.85 diagnostic cutoff applies
+to single models. The exported ensemble has its own calibrated cutoff.
+The deterministic trainer can produce different weights from historical
+experiments that used nondeterministic CUDA kernels.
 
 Use fresh output paths outside the repository. The example threshold belongs
 to the evaluated candidate. Calibrate on grouped out-of-fold predictions
