@@ -1,4 +1,3 @@
-import os
 import ctypes as c
 from ctypes import wintypes as w
 import time
@@ -176,7 +175,7 @@ def session(folder, job, goal, u, hwnd, cancel, predict):
             log["navigation_components"] = dict(components)
         rolling = job.get("loop", False)
         trace = []
-        minimaps = [] if os.getenv("VA_RECORD_MINIMAP") == "1" else None
+        minimaps = [] if job.get("record", True) else None
         if rolling:
             log.update(plans=[], points=[], raw=[])
         else:
