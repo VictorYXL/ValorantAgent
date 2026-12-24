@@ -8,7 +8,7 @@ packages outside this checkout.
 | --- | --- |
 | `train/` | Navigation bearing training, relative-turn evaluation and unified student fine-tuning |
 | `agent/` | VA package loading, inference, capture, recording and Pico execution |
-| `scripts/` | Local task console, queue presets and launchers |
+| `scripts/` | Local task console, task editor and launchers |
 | `utils/` | Shared goal vocabulary, validation and action formats |
 
 ## Windows console
@@ -34,6 +34,19 @@ Use a compatible CUDA build of PyTorch for GPU inference. The console
 opens at http://127.0.0.1:8765. Select a model, edit or import the task
 queue and load the model. The web queue supplies the high-level commands.
 Local and remote VLM providers are not included.
+
+Optional JSON task lists live in `../data/va_task_lists/` outside Git.
+Set `VA_TASK_LIST_DIR` to use a different directory. The console can also
+create queues manually and import or export `test_va.queue.v1` files.
+An empty or missing directory leaves those controls available. Copy
+existing presets from `scripts/agent/lists/` before upgrading an older checkout.
+To recover the 17 original presets after upgrading, use a checkout with
+the previous revision available and an empty destination directory.
+
+```powershell
+git archive --format=zip -o ..\va-presets.zip 3c74a64:scripts/agent/lists
+Expand-Archive ..\va-presets.zip ..\data\va_task_lists
+```
 
 Connect a Pico with the matching GameSkill firmware before execution.
 The serial transport and frame encoder are included. Check the active

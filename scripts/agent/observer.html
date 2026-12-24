@@ -87,7 +87,7 @@ option:disabled,select:disabled{color:#85909e}
 <div class="column">
 <section><div class="bar"><h2>任务队列 <small id="progress"></small></h2>
 <div class="queue-actions"><button id="saveTasks" title="保存任务列表" disabled>保存</button><button id="clear" title="清空队列" disabled>清空</button></div></div>
-<div class="model"><select id="taskList" aria-label="内置任务列表"></select><button id="loadList" disabled>加载列表</button></div>
+<div class="model"><select id="taskList" aria-label="预设任务列表"></select><button id="loadList" disabled>加载列表</button></div>
 <small id="fileStatus" role="status"></small>
 <progress id="meter" aria-label="队列进度" value="0" max="1"></progress><div id="next"></div><div id="list"></div></section>
 
@@ -212,7 +212,7 @@ function saveTasks(){
  const file=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})
  const link=document.createElement('a')
  link.href=URL.createObjectURL(file)
- link.download='test_va-'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.json'
+ link.download='va_task_list-'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.json'
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  el('fileStatus').textContent='已请求保存全部 '+payload.tasks.length+' 项任务'
@@ -263,7 +263,7 @@ function show(s){
   const previous=picker.value
   fillOptions(picker,names,new Set(supported),previous)
   if(names.length&&!supported.length)picker.add(new Option('当前模型无可用列表','',true,true),0)
-  if(!names.length)picker.add(new Option('暂无内置列表',''))
+  if(!names.length)picker.add(new Option('暂无预设列表',''))
   picker.dataset.names=listKey
  }
  picker.disabled=s.running||s.ending

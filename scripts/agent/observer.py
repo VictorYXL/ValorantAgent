@@ -39,6 +39,7 @@ from agent.capture.recording import recorder
 
 from agent.va.model_catalog import discover, read_package
 
+TASK_LIST_DIR = Path(os.getenv("VA_TASK_LIST_DIR", ROOT / "data" / "va_task_lists"))
 if not MODEL_DIR.is_dir():
     raise SystemExit(
         f"Set VA_MODEL_DIR to a directory of model packages. Missing {MODEL_DIR}"
@@ -162,7 +163,7 @@ _list_support = {}
 def task_lists(all_names=None):
     available = {}
     try:
-        paths = list((HERE / "lists").iterdir())
+        paths = list(TASK_LIST_DIR.iterdir())
     except OSError:
         return available
     for path in paths:
