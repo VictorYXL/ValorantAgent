@@ -139,39 +139,41 @@ def run(args):
     opt = torch.optim.AdamW(base.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
     n = 128
-    for step in range(args.steps):
-        ix = torch.randint(len(features), (n,), device=device)
-        x = features[ix]
-        pred = base(x, goals[ix], x.new_zeros(n, 8))
-        loss = (
-            F.binary_cross_entropy_with_logits(pred[:, :4], bits[ix])
-            + F.softplus(pred[:, 6:10]).mean()
-        )
-        loss += (
-            5
-            * (
-                F.smooth_l1_loss(
-                    pred[:, 4:6], y[ix, 0, 2:] / 256, reduction="none", beta=0.04
-                )
-                * bits[ix, 2:3]
-            ).mean()
-        )
-        ctx = contexts(n, device)
-        goal = nav[torch.randint(len(nav), (n,), device=device)]
-        with torch.no_grad():
-            reference = prior(torch.zeros_like(x), goal, ctx)
-        motion = base(x, goal, ctx)
-        loss += (
-            F.mse_loss(motion[:, 6:10].sigmoid(), reference[:, 6:10].sigmoid())
-            + 4 * F.mse_loss(motion[:, 10], reference[:, 10])
-            + 0.1 * F.softplus(motion[:, :4]).mean()
-        )
-        if not torch.isfinite(loss):
-            raise ValueError("Non-finite training loss")
-        opt.zero_grad()
-        loss.backward()
-        opt.step()
-        sched.step()
+    # Optimized TorchScript execution caused loss divergence when fitting the loaded head.
+    with torch.jit.optimized_execution(False):
+        for step in range(args.steps):
+            ix = torch.randint(len(features), (n,), device=device)
+            x = features[ix]
+            pred = base(x, goals[ix], x.new_zeros(n, 8))
+            loss = (
+                F.binary_cross_entropy_with_logits(pred[:, :4], bits[ix])
+                + F.softplus(pred[:, 6:10]).mean()
+            )
+            loss += (
+                5
+                * (
+                    F.smooth_l1_loss(
+                        pred[:, 4:6], y[ix, 0, 2:] / 256, reduction="none", beta=0.04
+                    )
+                    * bits[ix, 2:3]
+                ).mean()
+            )
+            ctx = contexts(n, device)
+            goal = nav[torch.randint(len(nav), (n,), device=device)]
+            with torch.no_grad():
+                reference = prior(torch.zeros_like(x), goal, ctx)
+            motion = base(x, goal, ctx)
+            loss += (
+                F.mse_loss(motion[:, 6:10].sigmoid(), reference[:, 6:10].sigmoid())
+                + 4 * F.mse_loss(motion[:, 10], reference[:, 10])
+                + 0.1 * F.softplus(motion[:, :4]).mean()
+            )
+            if not torch.isfinite(loss):
+                raise ValueError("Non-finite training loss")
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            sched.step()
     if not any(
         not torch.equal(a, b)
         for a, b in zip(base.parameters(), prior.parameters(), strict=True)
