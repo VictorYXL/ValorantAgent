@@ -124,3 +124,12 @@ with a 3 × 3 local average and a residual weight sampled from −0.15 to 0.65.
 Validation and runtime preprocessing stay unchanged. Assess both recorded
 video and synchronized live crops because compression can affect confidence.
 Reproducing a run requires the same ordered crop data and training settings.
+
+For annotations derived from models trained on this same fold partition,
+record each model's held-out fold in a separate CSV column such as
+`excluded_fold_center` or `excluded_fold_teacher`. Generate a separate
+dataset for each outer validation fold. With `--fold 2`, every declared
+column must equal 2 on both training and validation rows. A teacher chosen
+by the individual row's fold may have seen the outer validation recordings.
+Raw labels need no extra columns. The check relies on declared metadata
+and cannot verify the provenance of unmarked inputs.

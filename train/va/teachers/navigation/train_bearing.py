@@ -12,6 +12,19 @@ from torch import nn
 import torch.nn.functional as F
 
 
+def validate_groups(m, fold):
+    for key in ("sid", "component"):
+        if (
+            m[[key, "fold"]].isna().any().any()
+            or m.groupby(key).fold.nunique().max() != 1
+        ):
+            raise ValueError(f"Missing or overlapping groups in {key}")
+    if fold is not None:
+        for name in m.columns:
+            if name.startswith("excluded_fold_") and not m[name].eq(fold).fillna(False).all():
+                raise ValueError(f"{name} must exclude validation fold {fold} on every row")
+
+
 def run(args):
     device = args.device
     torch.set_num_threads(1)
@@ -29,12 +42,7 @@ def run(args):
         or not np.isfinite(m.angle).all()
     ):
         raise ValueError("Invalid crops or angles")
-    for key in ("sid", "component"):
-        if (
-            m[[key, "fold"]].isna().any().any()
-            or m.groupby(key).fold.nunique().max() != 1
-        ):
-            raise ValueError(f"Missing or overlapping groups in {key}")
+    validate_groups(m, args.fold)
     keep = ~m.duplicated(["sid", "time"])
     raw = raw[keep]
     m = m[keep].reset_index(drop=True)

@@ -62,8 +62,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     columns = "sid component world fold time x y angle".split()
     labels = pd.read_csv(
-        args.annotations, usecols=columns, dtype={"sid": str, "component": str}
+        args.annotations,
+        usecols=lambda name: name in columns or name.startswith("excluded_fold_"),
+        dtype={"sid": str, "component": str},
     )
+    if missing := set(columns) - set(labels):
+        parser.error(f"Missing annotation columns: {sorted(missing)}")
     if args.output.exists():
         parser.error("Use a new output directory")
     crops = extract(args.recordings, labels)
