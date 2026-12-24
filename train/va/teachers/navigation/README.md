@@ -66,3 +66,36 @@ within one recording. It reports wrapped errors on common accepted pairs
 and separately counts pairs with mouse turns over ten degrees. Mouse data
 is offline evaluation evidence only. This metric cannot detect a constant
 heading offset or estimate performance outside the input sampling scheme.
+
+## Segmented minimap packages
+
+Run these modules from the repository root. Install OpenCV and use a CUDA
+device with BF16 support for segmentation training. Supply same-sized 8-bit
+BGRA atlas PNGs in the order of the base package's navigation.json atlases.
+Use the original images that generated the base SIFT landmarks. The exporter
+checks their order and rejects mismatches.
+
+Prepare backgrounds.npz with bg (uint8 BGR, N x H x W x 3) and fold
+(nonnegative integer, N). Keep entire sessions together. Exclude reserved
+sessions. The reference run sampled eight background crops per session at
+evenly spaced seek points from 10% to 90% of video duration, decoded the
+first frame after each keyframe seek, removed the left third and resized
+to 512 x 448 with area interpolation. Fold 0 is held out by default.
+The reported IoU measures a synthetic batch with held-out backgrounds.
+
+```sh
+python -m train.va.teachers.navigation.train_segment backgrounds.npz segment.pt --atlas a.png b.png
+for seed in 257 258 259 260; do
+  python train/va/teachers/navigation/train_bearing.py crops "run$seed" --seed "$seed"
+done
+python -m train.va.teachers.navigation.export_perception base_package candidate \
+  --atlas a.png b.png --segment segment.pt \
+  --bearing run257/bearing.pt run258/bearing.pt run259/bearing.pt run260/bearing.pt \
+  --threshold 0.7780621
+```
+
+Use fresh output paths outside the repository. The example threshold belongs
+to the evaluated candidate. Calibrate on grouped out-of-fold predictions
+when changing training data or architecture. Compare relative turn errors,
+rejections, movement interruptions and arrival decisions on held-out traces.
+Validate closed-loop performance separately.
