@@ -14,7 +14,7 @@ import torch
 from torch import nn
 
 
-def windows(path):
+def windows(path, visual=None):
     groups = {}
     with path.open(encoding="utf8", newline="") as stream:
         for row in csv.DictReader(stream):
@@ -39,7 +39,8 @@ def windows(path):
             labels.append([valid and v == "true" for v in flags])
             if not valid:
                 history = []
-                pair = [0.0] * 12
+                if visual is None:
+                    pair = [0.0] * 12
             features.append(pair + history + [0.0] * (24 - len(history)))
             history = (pair[6:] + history)[:24] if valid else []
     x = torch.tensor(features).reshape(len(groups), -1, 36)
@@ -47,38 +48,51 @@ def windows(path):
     keep = pos.any(1) & neg.any(1)
     if not keep.any():
         raise ValueError("No windows containing both arrival and approach")
+    if visual is not None:
+        if visual.shape != (len(features), 2):
+            raise ValueError("Expected two visual scores per row")
+        x = torch.cat([x, visual.reshape(len(groups), -1, 2)], -1)
     return x[keep], pos[keep], neg[keep]
 
 
 def fit(policy, data, penalty):
     x, positive, negative = data
-    h = x.flatten(0, 1)
+    direct = x.size(-1) == 38
+    h = x[..., :36].flatten(0, 1).contiguous()
     u = h.reshape(-1, 6, 6)
     with torch.no_grad():
         base = policy.head.parent.evidence(
             torch.cat([h, u.mean(1), u.std(1, unbiased=False)], 1)
         ).reshape(x.shape[:2])
+    if direct:
+        base = base.nan_to_num(nan=-50)
+        x = torch.cat([x.nan_to_num(), base.clamp(-12, 12).unsqueeze(-1) / 4], 2)
     models = []
     for seed in (23, 7, 42, 71, 91):
         torch.manual_seed(seed)
-        model = nn.Sequential(nn.Linear(36, 16), nn.SiLU(), nn.Linear(16, 1))
+        model = nn.Sequential(nn.Linear(x.size(-1), 16), nn.SiLU(), nn.Linear(16, 1))
         nn.init.zeros_(model[-1].weight)
         nn.init.zeros_(model[-1].bias)
         opt = torch.optim.AdamW(model.parameters(), lr=0.006)
         for _ in range(120):
             delta = model(x).squeeze(-1)
-            scores = base + delta
+            scores = delta if direct else base + delta
             # Penalize any early trigger and reward at least one valid arrival.
             neg = scores.masked_fill(~negative, -100).amax(1)
             pos = scores.masked_fill(~positive, -100).amax(1)
+            regularizer = (
+                0.01 * (delta - base.clamp(-6, 6)).square().mean()
+                if direct
+                else 0.05 * delta.square().mean()
+            )
             loss = (
                 penalty * nn.functional.softplus(neg) + nn.functional.softplus(-pos)
-            ).mean() + 0.05 * delta.square().mean()
+            ).mean() + regularizer
             opt.zero_grad()
             loss.backward()
             opt.step()
         models.append(model)
-    merged = nn.Sequential(nn.Linear(36, 80), nn.SiLU(), nn.Linear(80, 1))
+    merged = nn.Sequential(nn.Linear(x.size(-1), 80), nn.SiLU(), nn.Linear(80, 1))
     with torch.no_grad():
         for key in ["weight", "bias"]:
             getattr(merged[0], key).copy_(
