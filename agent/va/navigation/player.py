@@ -6,6 +6,21 @@ import numpy as np
 import torch
 
 
+class CenteredPlayer:
+    """A rotating HUD locked to the player directly encodes position and yaw."""
+
+    perception = orientation = None
+    use_arrow = False
+    heading_valid = True
+    heading_log = {"source": "centered_rotation"}
+
+    def reset(self):
+        pass
+
+    def locate(self, image, anchor, center, stamp):
+        return anchor
+
+
 class PlayerLocator:
     perception = None
 

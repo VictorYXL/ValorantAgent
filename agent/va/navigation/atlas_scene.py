@@ -5,13 +5,16 @@ import torch
 from .scene import ScenePolicy
 from .arrival import ArrivalEvidence
 from .atlas_planner import AtlasPlanner
-from .player import PlayerLocator
+from .player import CenteredPlayer, PlayerLocator
 
 
 class AtlasScenePolicy(ScenePolicy):
     def __init__(self, path, data):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        player = PlayerLocator(
+        centered = data.get("player_locator") == "centered_rotation_v1"
+        if centered and data.get("perception") != "raw_root_v2":
+            raise ValueError("Centered rotation requires raw landmark registration")
+        player = CenteredPlayer() if centered else PlayerLocator(
             path / "player.pt",
             self.device,
             True,
@@ -70,9 +73,10 @@ class AtlasScenePolicy(ScenePolicy):
 
             if data["perception"] not in ("segmented_root_v1", "raw_root_v2"):
                 raise ValueError("Unsupported minimap perception format")
-            player.perception = Perception(
-                path, self.device, data["bearing_threshold"], raw=data["perception"] == "raw_root_v2"
-            )
+            if not centered:
+                player.perception = Perception(
+                    path, self.device, data["bearing_threshold"], raw=data["perception"] == "raw_root_v2"
+                )
             for reference in self.nav.index.references.values():
                 reference.matcher = LandmarkMatcher(reference)
             if data.get("batch_landmarks") is True and self.device == "cuda":
@@ -90,7 +94,8 @@ class AtlasScenePolicy(ScenePolicy):
             mini = torch.zeros((1, 384, 384, 3), dtype=torch.uint8, device=self.device)
             for _ in range(3):
                 y = self.encoder(scene)
-                player.model(mini)
+                if not centered:
+                    player.model(mini)
             if self.device == "cuda":
                 torch.cuda.synchronize()
             if y.shape != (1, len(data["classes"])):
