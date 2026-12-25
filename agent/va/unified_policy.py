@@ -52,6 +52,16 @@ class Predictor(Navigation):
                 np.zeros((384, 384, 3), np.uint8) if self.visual_navigation is not None else None,
             )
 
+        # navigate_visual has its own graph. Warm forward separately so its
+        # profiling and compilation finish before the first live observation.
+        if self.visual_navigation is not None:
+            for _ in range(2):
+                self.infer(
+                    np.zeros((144, 256, 3), np.uint8),
+                    next(iter(goals.values())),
+                    [0.0] * 16,
+                )
+
         # The context-only entry point has a separate TorchScript graph.
         if self.fast_navigation is not None:
             for _ in range(3):
