@@ -59,6 +59,10 @@ class AtlasScenePolicy(ScenePolicy):
                 ArrivalEvidence(r["xy"], r["labels"], len(names)),
             )
         self.nav = AtlasPlanner(resources, player)
+        side = data.get("feature_side", 384)
+        if type(side) is not int or not 128 <= side <= 384:
+            raise ValueError("Invalid minimap feature resolution")
+        self.nav.index.feature_side = side
         limit = data.get("channel_spread_limit", 25)
         if type(limit) is not int or not 1 <= limit <= 256:
             raise ValueError("Invalid minimap channel spread limit")

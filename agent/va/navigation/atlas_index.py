@@ -15,6 +15,7 @@ class AtlasIndex:
 
     retry_channel_spread_limit = None
     batched = None
+    feature_side = 384
     parallel_features = False
     retry_hint = False
     _pool = None
@@ -36,6 +37,12 @@ class AtlasIndex:
             raise ValueError("Expected 384x384 BGR uint8")
         image = minimap_bgr.copy()
         image[:56] = 0
+        result = self._locate_at_size(image, self.feature_side)
+        if result is None and not self.ambiguous and self.feature_side < 384:
+            result = self._locate_at_size(image, 384)
+        return result
+
+    def _locate_at_size(self, image, side):
         extractor = next(iter(self.references.values()))
         job = None
         if self.parallel_features and self.retry_hint:
@@ -53,17 +60,17 @@ class AtlasIndex:
                     )
                     self._secondary.cutoff = 95
                     self._pool = ThreadPoolExecutor(1, thread_name_prefix="atlas")
-                job = self._pool.submit(self._secondary.features, image, extractor.mask)
+                job = self._pool.submit(self._secondary.features, image, extractor.mask, side=side)
             except (RuntimeError, cv2.error):
                 self.close()
         self.retry_hint = False
         try:
-            return self._match(image, extractor, job)
+            return self._match(image, extractor, job, side)
         finally:
             if job is not None:
                 job.cancel()
 
-    def _match(self, image, extractor, job):
+    def _match(self, image, extractor, job, side):
         for cutoff in (80, 95):
             extractor.cutoff = cutoff
             self.retry_hint = cutoff == 95
@@ -72,9 +79,9 @@ class AtlasIndex:
                 try:
                     points, descriptors = job.result()
                 except (RuntimeError, cv2.error):
-                    points, descriptors = extractor.features(image, extractor.mask, limit)
+                    points, descriptors = extractor.features(image, extractor.mask, limit, side=side)
             else:
-                points, descriptors = extractor.features(image, extractor.mask, limit)
+                points, descriptors = extractor.features(image, extractor.mask, limit, side=side)
             if descriptors is None:
                 continue
             found = None

@@ -44,7 +44,7 @@ class CenteredLocator:
             raise ValueError("Reference has no features")
         self.matcher = cv.BFMatcher(cv.NORM_L2)
 
-    def features(self, image, mask, spread_limit=None):
+    def features(self, image, mask, spread_limit=None, *, side=None):
         gray = cv.cvtColor(image[:, :, :3], cv.COLOR_BGR2GRAY)
         if image.shape[2] == 4:
             gray = cv.multiply(gray, image[:, :, 3], scale=1 / 255)
@@ -52,6 +52,15 @@ class CenteredLocator:
         spread = cv.subtract(cv.max(cv.max(b, g), r), cv.min(cv.min(b, g), r))
         limit = self.channel_spread_limit if spread_limit is None else spread_limit
         edges = ((spread < limit) & (gray > self.cutoff)).astype("uint8") * 255
+        if side is not None and side != edges.shape[0]:
+            size = (side, side)
+            reduced = cv.resize(edges, size, interpolation=cv.INTER_AREA)
+            region = cv.resize(mask, size, interpolation=cv.INTER_NEAREST)
+            points, descriptors = self.sift.detectAndCompute(reduced, region)
+            # Match landmarks in the original pixel-center coordinate system.
+            scale = edges.shape[0] / side
+            xy = np.array([p.pt for p in points], dtype=np.float64).reshape(-1, 2)
+            return ((xy + 0.5) * scale - 0.5).astype(np.float32).astype(np.float64), descriptors
         points, descriptors = self.sift.detectAndCompute(edges, mask)
         return np.array([p.pt for p in points]), descriptors
 
