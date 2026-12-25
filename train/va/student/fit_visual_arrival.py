@@ -5,6 +5,9 @@ POLICY is the unfrozen coordinate policy. DATA contains windows.csv (see
 fit_arrival, plus component, fold, old and new), pixels.npz (high, uint8
 [N,48,384], channel minimum of the minimap top rows in CSV order), and
 vocabulary.json (a pair of region-to-name mapping and ordered unique names).
+Use --region-strip --contrast 0.1 --supplement DIR for the centered HUD model.
+DIR contains labels.csv (sid,component,fold,name) and high.npy in pixel-cache
+format. Supplementary frames train the reader only, within their source fold.
 Supply training recordings only. Each source component must occupy one fold.
 """
 
@@ -25,7 +28,12 @@ class GlobalMax(nn.Module):
         return x.flatten(2).max(2).values
 
 
-def train_reader(x, y, tr, classes):
+class RegionStrip(nn.Module):
+    def forward(self, x):
+        return x[:, :, 6:17, 50:130]
+
+
+def train_reader(x, y, tr, classes, strip=False):
     torch.manual_seed(42)
     m = nn.Sequential(
         nn.Conv2d(1, 16, 3, padding=1),
@@ -42,6 +50,8 @@ def train_reader(x, y, tr, classes):
         nn.Flatten(),
         nn.Linear(64, classes),
     ).to(x.device)
+    if strip:
+        m = nn.Sequential(RegionStrip(), *m.children())
     opt = torch.optim.AdamW(m.parameters(), lr=0.003)
     for epoch in range(24):
         for i in tr[torch.randperm(len(tr))].split(128):
@@ -77,6 +87,9 @@ def main():
     parser.add_argument(
         "--device", default="cuda" if torch.cuda.is_available() else "cpu"
     )
+    parser.add_argument("--region-strip", action="store_true")
+    parser.add_argument("--contrast", type=float, default=0.0)
+    parser.add_argument("--supplement", type=Path)
     args = parser.parse_args()
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.use_deterministic_algorithms(True)
@@ -86,7 +99,12 @@ def main():
     with path.open(encoding="utf8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     lookup, names = json.loads((args.data / "vocabulary.json").read_text("utf8"))
+    extra = []
+    if args.supplement:
+        with (args.supplement / "labels.csv").open(encoding="utf8", newline="") as f:
+            extra = list(csv.DictReader(f))
     fold_by_source = {}
+    source_by_id = {}
     seen = set()
     previous = None
     for r in rows:
@@ -95,8 +113,11 @@ def main():
             raise ValueError("Window rows must be contiguous for pixel alignment")
         previous = key
         seen.add(key)
+    for r in rows + extra:
         if (
-            not r["component"]
+            not r["sid"]
+            or source_by_id.setdefault(r["sid"], r["component"]) != r["component"]
+            or not r["component"]
             or not r["fold"]
             or fold_by_source.setdefault(r["component"], r["fold"]) != r["fold"]
         ):
@@ -107,6 +128,11 @@ def main():
     data = np.load(args.data / "pixels.npz")["high"]
     if data.shape != (len(rows), 48, 384) or data.dtype != np.uint8:
         raise ValueError("Unexpected pixel cache")
+    if extra:
+        pixels = np.load(args.supplement / "high.npy", allow_pickle=False)
+        if pixels.shape != (len(extra), 48, 384) or pixels.dtype != np.uint8:
+            raise ValueError("Unexpected supplementary pixel cache")
+        data = np.concatenate([data, pixels])
     x = torch.tensor(data, device=args.device)[:, None].float()
     x = nn.functional.interpolate(x, (24, 192), mode="bilinear", antialias=True)
     x = (x - nn.functional.avg_pool2d(x, 9, 1, 4, count_include_pad=False)) / 40
@@ -120,23 +146,28 @@ def main():
         ],
         device=x.device,
     )
-    scores = torch.empty(len(x), len(names))
+    train_folds = np.array([r["fold"] for r in rows + extra])
+    if extra:
+        labels = [names.index(lookup[r["name"]]) for r in extra]
+        y = torch.cat([y, torch.tensor(labels, device=x.device)])
+        valid = np.concatenate([valid, np.ones(len(extra), dtype=bool)])
+    scores = torch.empty(len(rows), len(names))
     for fold in sorted(set(folds)):
-        tr = torch.tensor(np.flatnonzero(valid & (folds != fold)), device=x.device)
+        tr = torch.tensor(np.flatnonzero(valid & (train_folds != fold)), device=x.device)
         if not len(tr):
             raise ValueError("No labeled training data in split")
-        reader = train_reader(x, y, tr, len(names))
+        reader = train_reader(x, y, tr, len(names), args.region_strip)
         with torch.no_grad():
             for i in torch.tensor(np.flatnonzero(folds == fold)).split(128):
                 scores[i] = reader(x[i]).cpu()
     probs = scores.softmax(1)
-    target = probs[torch.arange(len(x)), ids]
-    probs[torch.arange(len(x)), ids] = 0
+    target = probs[torch.arange(len(rows)), ids]
+    probs[torch.arange(len(rows)), ids] = 0
     evidence = torch.stack([target, target - probs.amax(1)], 1)
     policy = torch.jit.load(str(args.policy), map_location="cpu").eval()
-    head = fit(policy, windows(path, evidence), 1.5)
+    head = fit(policy, windows(path, evidence), 1.5, contrast=args.contrast)
     reader = train_reader(
-        x, y, torch.tensor(np.flatnonzero(valid), device=x.device), len(names)
+        x, y, torch.tensor(np.flatnonzero(valid), device=x.device), len(names), args.region_strip
     )
     args.output.mkdir(parents=True, exist_ok=False)
     torch.jit.script(reader).save(str(args.output / "reader.pt"))

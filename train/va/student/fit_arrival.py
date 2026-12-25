@@ -55,7 +55,7 @@ def windows(path, visual=None):
     return x[keep], pos[keep], neg[keep]
 
 
-def fit(policy, data, penalty):
+def fit(policy, data, penalty, *, contrast=0.0):
     x, positive, negative = data
     direct = x.size(-1) == 38
     h = x[..., :36].flatten(0, 1).contiguous()
@@ -67,6 +67,12 @@ def fit(policy, data, penalty):
     if direct:
         base = base.nan_to_num(nan=-50)
         x = torch.cat([x.nan_to_num(), base.clamp(-12, 12).unsqueeze(-1) / 4], 2)
+    if contrast:
+        if not direct or not 0 < contrast < float("inf"):
+            raise ValueError("Contrast requires visual evidence and a positive weight")
+        batch = torch.arange(len(x))
+        last_negative = x.size(1) - 1 - negative.long().flip(1).argmax(1)
+        before = x[batch, last_negative, 36:38]
     models = []
     for seed in (23, 7, 42, 71, 91):
         torch.manual_seed(seed)
@@ -88,6 +94,16 @@ def fit(policy, data, penalty):
             loss = (
                 penalty * nn.functional.softplus(neg) + nn.functional.softplus(-pos)
             ).mean() + regularizer
+            if contrast:
+                # Hold spatial history fixed and swap only the observed region.
+                best = scores.detach().masked_fill(~positive, -100).argmax(1)
+                arrived = x[batch, best]
+                mismatch = arrived.clone()
+                mismatch[:, 36:38] = before
+                loss = loss + contrast * (
+                    nn.functional.softplus(model(mismatch))
+                    + nn.functional.softplus(-model(arrived))
+                ).mean()
             opt.zero_grad()
             loss.backward()
             opt.step()
