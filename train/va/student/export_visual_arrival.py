@@ -8,9 +8,10 @@ from torch import nn
 
 
 class VisualArrival(nn.Module):
-    def __init__(self, policy, previous, reader, arrival, goals, labels):
+    def __init__(self, policy, previous, reader, arrival, goals, labels, ordered=False):
         super().__init__()
         self.policy = policy
+        self.ordered = ordered
         self.previous = previous
         self.reader = reader
         self.arrival = arrival
@@ -31,9 +32,12 @@ class VisualArrival(nn.Module):
         parent = self.policy.head.parent
         gate = parent.gate(parent.base.emb(g + parent.base.offset).flatten(1)).sigmoid()
         u = mini[:, :48].amin(-1).unsqueeze(1).float()
-        u = nn.functional.interpolate(
-            u, size=[24, 192], mode="bilinear", antialias=True
-        )
+        if self.ordered:
+            u = u[:, :, 6:38, 99:259]
+        else:
+            u = nn.functional.interpolate(
+                u, size=[24, 192], mode="bilinear", antialias=True
+            )
         u = (u - nn.functional.avg_pool2d(u, 9, 1, 4, count_include_pad=False)) / 40
         prob = self.reader(u).softmax(1)
         matches = (g[:, None, :] == self.goals).all(-1)
@@ -61,6 +65,7 @@ def main():
         "output",
     ):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--ordered", action="store_true", help="Use the native 32x160 HUD reader")
     args = parser.parse_args()
     lookup, names = json.loads(args.vocabulary.read_text("utf8"))
     goals = json.loads(args.goals.read_text("utf8"))
@@ -74,7 +79,7 @@ def main():
         for path in (args.policy, args.previous, args.reader, args.arrival)
     ]
     model = VisualArrival(
-        *modules, [goals[k] for k in lookup], [names.index(v) for v in lookup.values()]
+        *modules, [goals[k] for k in lookup], [names.index(v) for v in lookup.values()], args.ordered
     )
     frozen = torch.jit.freeze(
         torch.jit.script(model.eval()),
