@@ -14,6 +14,7 @@ class AtlasIndex:
         self.references = {key: CenteredLocator(data) for key, data in atlases.items()}
 
     retry_channel_spread_limit = None
+    batched = None
     parallel_features = False
     retry_hint = False
     _pool = None
@@ -77,10 +78,14 @@ class AtlasIndex:
             if descriptors is None:
                 continue
             found = None
-            for key, reference in self.references.items():
-                matches = reference.matcher.knnMatch(
-                    descriptors, reference.descriptors, k=2
-                )
+            batch = self.batched(descriptors) if self.batched is not None else None
+            for i, (key, reference) in enumerate(self.references.items()):
+                if batch is None:
+                    matches = reference.matcher.knnMatch(
+                        descriptors, reference.descriptors, k=2
+                    )
+                else:
+                    matches = self.batched.pairs(batch[i], 0.86)
                 pose = reference.fit(points, matches, 0.8, 10) or reference.fit(
                     points, matches, 0.86, 7
                 )

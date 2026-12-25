@@ -66,7 +66,7 @@ class AtlasScenePolicy(ScenePolicy):
         for reference in self.nav.index.references.values():
             reference.channel_spread_limit = limit
         if "perception" in data:
-            from .perception import LandmarkMatcher, Perception
+            from .perception import BatchedLandmarks, LandmarkMatcher, Perception
 
             if data["perception"] not in ("segmented_root_v1", "raw_root_v2"):
                 raise ValueError("Unsupported minimap perception format")
@@ -75,6 +75,10 @@ class AtlasScenePolicy(ScenePolicy):
             )
             for reference in self.nav.index.references.values():
                 reference.matcher = LandmarkMatcher(reference)
+            if data.get("batch_landmarks") is True and self.device == "cuda":
+                self.nav.index.batched = BatchedLandmarks(
+                    self.nav.index.references.values(), self.device
+                )
         memory = data.get("recovery_memory", 1)
         if not isinstance(memory, int) or memory < 1:
             raise ValueError("Invalid recovery memory length")
