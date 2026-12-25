@@ -71,7 +71,9 @@ def read_package(path):
         }
     # Older launchers must reject packages requiring the recurrent decoder.
     # The external action format remains unified_v1.
-    if isinstance(config, dict) and config.get("protocol") == "unified_motion_v1":
+    if isinstance(config, dict) and config.get("protocol") in (
+        "unified_motion_v1", "unified_visual_v1"
+    ):
         nav = json.loads((path / "navigation.json").read_text("utf-8"))
         if (
             not isinstance(nav, dict)
@@ -80,6 +82,8 @@ def read_package(path):
             or not (path / "motion.pt").is_file()
         ):
             raise ValueError("Incomplete recurrent motion package")
+        if (config["protocol"] == "unified_visual_v1") != (nav.get("visual_arrival") is True):
+            raise ValueError("Inconsistent visual arrival package")
         config["protocol"] = "unified_v1"
     if not isinstance(config, dict) or config.get("protocol") not in (
         "waypoints",

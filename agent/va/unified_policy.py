@@ -40,12 +40,16 @@ class Predictor(Navigation):
         self.policy = torch.jit.load(
             str(package.path / "policy.pt"), map_location=self.device
         ).eval()
+        self.visual_navigation = getattr(self.policy, "navigate_visual", None)
+        if (self.visual_navigation is not None) != (config.get("visual_arrival") is True):
+            raise ValueError("Visual arrival policy mismatch")
         self.fast_navigation = getattr(self.policy, "navigate", None)
         for _ in range(2):
             self.infer(
                 np.zeros((144, 256, 3), np.uint8),
                 next(iter(goals.values())),
                 [0.0] * 16,
+                np.zeros((384, 384, 3), np.uint8) if self.visual_navigation is not None else None,
             )
 
         # The context-only entry point has a separate TorchScript graph.
@@ -93,7 +97,7 @@ class Predictor(Navigation):
         return tuple(row) in self.goals
 
     @torch.inference_mode()
-    def infer(self, rgb, ids, context):
+    def infer(self, rgb, ids, context, minimap=None):
         if self.temporal:
             context = context + self.previous_action
         if self.history_size:
@@ -115,7 +119,12 @@ class Predictor(Navigation):
                 .to(self.device)
             )
             g = torch.tensor([ids], device=self.device)
-            y = self.policy(image, g, c)[0].float().cpu().numpy()
+            if self.visual_navigation is not None and minimap is not None:
+                mini = torch.from_numpy(minimap).unsqueeze(0).to(self.device)
+                output = self.visual_navigation(image, g, c, mini)
+            else:
+                output = self.policy(image, g, c)
+            y = output[0].float().cpu().numpy()
         if y.shape != (11,) or not np.isfinite(y).all():
             raise ValueError("Invalid unified output")
         return y
@@ -160,7 +169,10 @@ class Predictor(Navigation):
                 x = torch.from_numpy(rgb).permute(2, 0, 1)[None].float()
                 small = torch.nn.functional.interpolate(x, (144, 256), mode="area")
                 policy_rgb = small[0].byte().permute(1, 2, 0).numpy()
-            y = self.infer(policy_rgb, ids, ctx)
+            if self.visual_navigation is not None:
+                y = self.infer(policy_rgb, ids, ctx, minimap_bgr)
+            else:
+                y = self.infer(policy_rgb, ids, ctx)
             done = bool(y[3] > 0)
             if plan and not done and plan.get("heading_valid", True):
                 yaw = float(np.clip(y[10], -1, 1) * 10.32)
