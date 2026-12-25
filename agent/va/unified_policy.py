@@ -19,6 +19,11 @@ class Predictor(Navigation):
         super().__init__(replace(package, goals=goals, sequences=()))
         self.package = package
         config = json.loads((package.path / "navigation.json").read_text("utf8"))
+        self.depth = None
+        if config.get("arrival_depth"):
+            self.depth = torch.jit.load(
+                str(package.path / "depth.pt"), map_location="cpu"
+            ).eval()
         self.motion = None
         decoder = config.get("motion_decoder")
         if decoder is not None:
@@ -69,6 +74,7 @@ class Predictor(Navigation):
 
     def reset(self):
         super().reset()
+        self.region_entry = None
         self.motion_state = None
         self.heading_history = [0.0] * self.heading_frames
         self.older_evidence = [0.0] * self.history_size
@@ -156,6 +162,7 @@ class Predictor(Navigation):
             or self.model.stamp is None
             or not 0 < stamp - self.model.stamp <= 0.35
         ):
+            self.region_entry = None
             self.motion_state = None
             self.previous_action = [0.0] * 4
             self.heading_history = [0.0] * self.heading_frames
@@ -184,6 +191,17 @@ class Predictor(Navigation):
             else:
                 y = self.infer(policy_rgb, ids, ctx)
             done = bool(y[3] > 0)
+            if not done:
+                self.region_entry = None
+            if done and self.depth is not None and plan:
+                pose = self.model.nav.pose
+                position = complex(pose.x, pose.y)
+                if self.region_entry is None:
+                    self.region_entry = position, plan["distance_px"]
+                origin, distance = self.region_entry
+                done = bool(self.depth(
+                    torch.tensor(abs(position - origin)), torch.tensor(float(distance))
+                ) >= 0)
             if plan and not done and plan.get("heading_valid", True):
                 yaw = float(np.clip(y[10], -1, 1) * 10.32)
                 keys = (
@@ -191,6 +209,8 @@ class Predictor(Navigation):
                     if self.motion is not None
                     else [key for key, logit in zip("WASD", y[6:10]) if logit > 0]
                 )
+        if done or not pair:
+            self.region_entry = None
         if not keys:
             self.motion_state = None
         self.previous_action = [0.0] * 4
