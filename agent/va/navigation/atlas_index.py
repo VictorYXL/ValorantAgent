@@ -13,6 +13,9 @@ class AtlasIndex:
             raise ValueError("At least one atlas is required")
         self.references = {key: CenteredLocator(data) for key, data in atlases.items()}
 
+    retry_channel_spread_limit = None
+    batched = None
+    feature_side = 384
     parallel_features = False
     retry_hint = False
     _pool = None
@@ -34,6 +37,12 @@ class AtlasIndex:
             raise ValueError("Expected 384x384 BGR uint8")
         image = minimap_bgr.copy()
         image[:56] = 0
+        result = self._locate_at_size(image, self.feature_side)
+        if result is None and not self.ambiguous and self.feature_side < 384:
+            result = self._locate_at_size(image, 384)
+        return result
+
+    def _locate_at_size(self, image, side):
         extractor = next(iter(self.references.values()))
         job = None
         if self.parallel_features and self.retry_hint:
@@ -46,36 +55,44 @@ class AtlasIndex:
                         descriptors=extractor.descriptors,
                     )
                     self._secondary = CenteredLocator(ref)
+                    self._secondary.channel_spread_limit = (
+                        self.retry_channel_spread_limit or extractor.channel_spread_limit
+                    )
                     self._secondary.cutoff = 95
                     self._pool = ThreadPoolExecutor(1, thread_name_prefix="atlas")
-                job = self._pool.submit(self._secondary.features, image, extractor.mask)
+                job = self._pool.submit(self._secondary.features, image, extractor.mask, side=side)
             except (RuntimeError, cv2.error):
                 self.close()
         self.retry_hint = False
         try:
-            return self._match(image, extractor, job)
+            return self._match(image, extractor, job, side)
         finally:
             if job is not None:
                 job.cancel()
 
-    def _match(self, image, extractor, job):
+    def _match(self, image, extractor, job, side):
         for cutoff in (80, 95):
             extractor.cutoff = cutoff
             self.retry_hint = cutoff == 95
+            limit = self.retry_channel_spread_limit if self.retry_hint else None
             if self.retry_hint and job is not None:
                 try:
                     points, descriptors = job.result()
                 except (RuntimeError, cv2.error):
-                    points, descriptors = extractor.features(image, extractor.mask)
+                    points, descriptors = extractor.features(image, extractor.mask, limit, side=side)
             else:
-                points, descriptors = extractor.features(image, extractor.mask)
+                points, descriptors = extractor.features(image, extractor.mask, limit, side=side)
             if descriptors is None:
                 continue
             found = None
-            for key, reference in self.references.items():
-                matches = reference.matcher.knnMatch(
-                    descriptors, reference.descriptors, k=2
-                )
+            batch = self.batched(descriptors) if self.batched is not None else None
+            for i, (key, reference) in enumerate(self.references.items()):
+                if batch is None:
+                    matches = reference.matcher.knnMatch(
+                        descriptors, reference.descriptors, k=2
+                    )
+                else:
+                    matches = self.batched.pairs(batch[i], 0.86)
                 pose = reference.fit(points, matches, 0.8, 10) or reference.fit(
                     points, matches, 0.86, 7
                 )

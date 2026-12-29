@@ -5,18 +5,22 @@ import torch
 from .scene import ScenePolicy
 from .arrival import ArrivalEvidence
 from .atlas_planner import AtlasPlanner
-from .player import PlayerLocator
+from .player import CenteredPlayer, PlayerLocator
 
 
 class AtlasScenePolicy(ScenePolicy):
     def __init__(self, path, data):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        player = PlayerLocator(
+        centered = data.get("player_locator") == "centered_rotation_v1"
+        if centered and data.get("perception") != "raw_root_v2":
+            raise ValueError("Centered rotation requires raw landmark registration")
+        player = CenteredPlayer() if centered else PlayerLocator(
             path / "player.pt",
             self.device,
             True,
             True,
             fuse_orientation=data.get("fuse_orientation") is True,
+            refine_bearing_crop=data.get("refine_bearing_crop") is True,
             arrow_weight=data.get("arrow_weight", 0.0),
             center_prior_cells=data.get("center_prior_cells", 0.0),
         )
@@ -55,14 +59,34 @@ class AtlasScenePolicy(ScenePolicy):
                 ArrivalEvidence(r["xy"], r["labels"], len(names)),
             )
         self.nav = AtlasPlanner(resources, player)
+        side = data.get("feature_side", 384)
+        if type(side) is not int or not 128 <= side <= 384:
+            raise ValueError("Invalid minimap feature resolution")
+        self.nav.index.feature_side = side
+        limit = data.get("channel_spread_limit", 25)
+        if type(limit) is not int or not 1 <= limit <= 256:
+            raise ValueError("Invalid minimap channel spread limit")
+        retry_limit = data.get("retry_channel_spread_limit", limit)
+        if type(retry_limit) is not int or not 1 <= retry_limit <= 256:
+            raise ValueError("Invalid retry channel spread limit")
+        self.nav.index.retry_channel_spread_limit = retry_limit
+        for reference in self.nav.index.references.values():
+            reference.channel_spread_limit = limit
         if "perception" in data:
-            from .perception import LandmarkMatcher, Perception
+            from .perception import BatchedLandmarks, LandmarkMatcher, Perception
 
-            if data["perception"] != "segmented_root_v1":
+            if data["perception"] not in ("segmented_root_v1", "raw_root_v2"):
                 raise ValueError("Unsupported minimap perception format")
-            player.perception = Perception(path, self.device, data["bearing_threshold"])
+            if not centered:
+                player.perception = Perception(
+                    path, self.device, data["bearing_threshold"], raw=data["perception"] == "raw_root_v2"
+                )
             for reference in self.nav.index.references.values():
                 reference.matcher = LandmarkMatcher(reference)
+            if data.get("batch_landmarks") is True and self.device == "cuda":
+                self.nav.index.batched = BatchedLandmarks(
+                    self.nav.index.references.values(), self.device
+                )
         memory = data.get("recovery_memory", 1)
         if not isinstance(memory, int) or memory < 1:
             raise ValueError("Invalid recovery memory length")
@@ -74,7 +98,8 @@ class AtlasScenePolicy(ScenePolicy):
             mini = torch.zeros((1, 384, 384, 3), dtype=torch.uint8, device=self.device)
             for _ in range(3):
                 y = self.encoder(scene)
-                player.model(mini)
+                if not centered:
+                    player.model(mini)
             if self.device == "cuda":
                 torch.cuda.synchronize()
             if y.shape != (1, len(data["classes"])):

@@ -113,3 +113,41 @@ the environment before starting Python and pass --deterministic to
 train_segment. Keep the seed, input ordering, hardware and software stack
 fixed. This option can slow training and raises an error when deterministic
 kernels are unavailable. It does not reproduce prior nondeterministic runs.
+
+### Capture augmentation
+
+For the e7 bearing recipe, add `--capture-augmentation` to each vector
+training command above. Keep the same four seeds and use fresh run paths.
+The trainer samples quarter turns and integer translations for 25% of
+training crops to avoid resampling fine detail. It also varies sharpness
+with a 3 × 3 local average and a residual weight sampled from −0.15 to 0.65.
+Validation and runtime preprocessing stay unchanged. Assess both recorded
+video and synchronized live crops because compression can affect confidence.
+Reproducing a run requires the same ordered crop data and training settings.
+
+For annotations derived from models trained on this same fold partition,
+record each model's held-out fold in a separate CSV column such as
+`excluded_fold_center` or `excluded_fold_teacher`. Generate a separate
+dataset for each outer validation fold. With `--fold 2`, every declared
+column must equal 2 on both training and validation rows. A teacher chosen
+by the individual row's fold may have seen the outer validation recordings.
+Raw labels need no extra columns. The check relies on declared metadata
+and cannot verify the provenance of unmarked inputs.
+
+## Recurrent movement training
+
+Run both stages from the repository root with CUDA PyTorch. Supply a unified
+base package with four action history features. Keep all weights outside Git.
+The e7 run used the e6 base and a pretrained GRU checkpoint. Omit `--init`
+to start from random weights. This changes the training run.
+
+```sh
+python -m train.va.teachers.navigation.motion /path/to/teacher.pt --init /path/to/init.pt
+python -m train.va.student.motion /path/to/base /path/to/new-package --teacher /path/to/teacher.pt
+```
+
+The teacher trains for 450 epochs with randomized contacts, action delays
+and position noise. The student trains for 700 epochs against teacher
+directions in the base policy's action frame. Use `--epochs 1` on each
+command for a smoke test. Use fresh output paths. The resulting package
+requires a launcher that supports `unified_motion_v1`.
