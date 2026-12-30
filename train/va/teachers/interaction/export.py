@@ -59,7 +59,8 @@ def export(checkpoint, output, banks, sensitivity=0.3, diagnostic=False, device_
     stats = {}
     for ids, count in sorted(counts.items()):
         decoded = trial_goals.decode(list(ids))
-        name = decoded["task_id"] + " " + decoded["params"]["item_id"]
+        item = decoded["params"]["item_id"]
+        name = decoded["task_id"] + " " + trial_goals.ITEM_CODES.get(item, item)
         require(name not in goals, "Duplicate goal encoding")
         goals[name] = list(ids)
         stats[name] = count

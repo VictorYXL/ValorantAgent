@@ -5,6 +5,8 @@ from . import task_codec as base
 VERSION = "goal_v1_trial"
 TASKS = ("acquire", "release")
 ITEMS = ("spike", "orb", "weapon")
+# Shared wire names for saved queues and exported package labels.
+ITEM_CODES = {item: code for code, item in base.VOCAB["item_aliases"].items()}
 FIELDS = {
     **base.VOCAB["fields"],
     "task_id": [*base.VOCAB["fields"]["task_id"], *TASKS],
