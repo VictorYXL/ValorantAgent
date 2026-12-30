@@ -6,7 +6,7 @@ packages outside this checkout.
 
 | Directory | Contents |
 | --- | --- |
-| `train/` | Navigation bearing training, relative-turn evaluation and unified student fine-tuning |
+| `train/` | Navigation, unified student fine-tuning and [interaction teacher experiments](train/va/teachers/interaction/README.md) |
 | `agent/` | VA package loading, inference, capture, recording and Pico execution |
 | `scripts/` | Valorant Agent Console, task editor and launchers |
 | `utils/` | Shared goal vocabulary, validation and action formats |
