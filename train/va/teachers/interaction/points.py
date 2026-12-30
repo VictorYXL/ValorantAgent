@@ -65,6 +65,7 @@ class PointSampler:
         weights = [freq[r["stage"], r["source"]] ** -0.5 for r in train]
         self.groups = sorted({r["group"] for r in train})
         self.goals = torch.tensor([goal(r, stage) for r in train], device=device)
+        self.classes = torch.tensor(sorted({tuple(goal(r, stage)) for r in train}), device=device)
         self.index = torch.tensor([r["index"] for r in train], device=device)
         self.xy = torch.tensor([[r["x"], r["y"]] for r in train], device=device)
         p = torch.tensor(weights, device=device)
@@ -93,14 +94,25 @@ class PointSampler:
         return warped.permute(0, 2, 3, 1).clamp(0.0, 255.0), self.goals[i], center
 
 
-def point_loss(model, feat, goals, center):
+def point_loss(model, feat, goals, center, classes=None, recognition=0.0):
     raw = model.attention(feat[:, None], model.goal(goals) * model.gain)[:, 0]
     offset = model.position[None, :, :2] - center[:, None]
     # Allow uncertainty in a point picked on an extended object.
     d2 = (offset * offset.new_tensor(SIZE) * 0.5).square().sum(-1)
     density = (-d2 / (2 * 11.0**2)).softmax(1)
+    identity = 0.0
+    if recognition and classes is not None and len(classes) > 1:
+        # A point describes both where something is and which goal it
+        # represents. Train the same attention keys in the reverse direction.
+        local = feat[:, 128:].reshape(len(feat), 16, -1)
+        visual = torch.bmm(local, density.unsqueeze(-1)).squeeze(-1)
+        queries = model.query(model.goal(classes) * model.gain)
+        matches = (goals[:, None] == classes[None]).all(-1).float()
+        identity = F.cross_entropy(visual @ queries.T * 0.25, matches)
     return (
-        F.cross_entropy(raw, density) + 0.5 * (raw.softmax(1) * offset.square().sum(-1)).sum(1).mean()
+        recognition * identity
+        + F.cross_entropy(raw, density)
+        + 0.5 * (raw.softmax(1) * offset.square().sum(-1)).sum(1).mean()
     )
 
 

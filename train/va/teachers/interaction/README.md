@@ -68,6 +68,22 @@ stores its resolved configuration, input and parent hashes, software
 versions, training groups and checkpoint diagnostics. Resume with the same
 configuration and source. A changed experiment needs a fresh directory.
 
+Training-only ablations share the same observation and action contract.
+
+- `--distill` replays a frozen copy of the immediately preceding checkpoint on
+  its original requests. Its cache uses only this fold's eligible training
+  frames. Pass `--init` for a parent with the same seed and architecture.
+- `--vision-type spatial_contrast` centers each first-layer filter on every
+  channel. It supports the same point labels as the spatial encoder.
+- `--alternatives` selects the most confusing of several mutually exclusive
+  hypotheses for per-frame outcome supervision.
+- `--recognition` trains attention in both directions by predicting a point
+  for a goal and identifying the goal from its labeled point.
+- `--effects` uses confirmed training outcomes to contrast an observed
+  interaction against another demonstrated request in the same exclusive
+  family. Use only with reliable family labels. No completion label is
+  assigned to the alternate request.
+
 For each held-out final phase use the same banks that were used to fit it.
 
 ```bash

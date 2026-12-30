@@ -81,9 +81,10 @@ class Detail(nn.Module):
 class Spatial(Detail):
     """Full-frame features with local keys for cross-attention."""
 
-    def __init__(self, width):
+    def __init__(self, width, contrast=False):
         super().__init__(width, True)
-        self.conv[0] = nn.Conv2d(3, width, 6, 4, 1, bias=False)
+        if not contrast:
+            self.conv[0] = nn.Conv2d(3, width, 6, 4, 1, bias=False)
         self.local = nn.Sequential(
             nn.Conv2d(width * 2, width * 2, 3, 1, 1, groups=4, bias=False),
             nn.BatchNorm2d(width * 2),
@@ -132,12 +133,12 @@ class Policy(nn.Module):
         self.tokens = nn.Embedding(sum(field_sizes), 16)
         self.command = nn.Sequential(nn.Linear(len(field_sizes) * 16, 48), nn.LayerNorm(48))
         self.visual_scale = float(visual_scale)
-        self.spatial = vision_type == "spatial"
+        self.spatial = vision_type in ("spatial", "spatial_contrast")
         self._summary = 12 * width * 2
         self.query = nn.Identity()
         self.register_buffer("position", torch.empty(0), persistent=False)
         if self.spatial:
-            self.encoder = Spatial(width)
+            self.encoder = Spatial(width, contrast=vision_type == "spatial_contrast")
             dim = self._summary
             self.query = nn.Linear(48, 16)
             self.position = position_values()

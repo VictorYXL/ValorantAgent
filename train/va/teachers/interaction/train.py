@@ -1,11 +1,12 @@
 """Behavioral cloning on group-isolated clips with timing and goal supervision."""
 
 import argparse
+import copy
 import math
 import platform
 import random
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -373,6 +374,117 @@ def objective(pred, target, mask, label, status, args):
     return total, torch.stack([key, mouse, event, ce, risk]).detach()
 
 
+class EffectContrast:
+    """Compare requests with mutually exclusive observed effects during training.
+
+    The label describes which request the observed interaction could fulfill.
+    Other requests have no terminal label here. They might be achievable via
+    an unobserved trajectory. No action is masked during inference.
+    """
+
+    def __init__(self, rows, examples, device):
+        families = defaultdict(set)
+        for row in examples.rows:
+            if row["state"]:
+                families[row["family"]].add(row["goal"][1])
+        # Draw only alternatives demonstrated for the same verb in this split.
+        demonstrated = {tuple(r["goal"]) for r in rows if r["outcome"] == "success" and r["buttons"]}
+        alternatives = []
+        for row in rows:
+            key = tuple(row["goal"])
+            others = set()
+            if row["outcome"] == "success" and row["buttons"]:
+                for members in families.values():
+                    if key[1] in members:
+                        others.update((key[0], item, *key[2:]) for item in members if item != key[1])
+            alternatives.append(sorted(others.intersection(demonstrated)))
+        maximum = max(map(len, alternatives))
+        require(maximum, "No mutually exclusive demonstrated requests")
+        self.count = torch.tensor([len(a) for a in alternatives], device=device)
+        self.choices = torch.tensor(
+            [a + [tuple(row["goal"])] * (maximum - len(a)) for a, row in zip(alternatives, rows)],
+            device=device,
+        )
+        self.goals = torch.tensor([row["goal"] for row in rows], device=device)
+
+    def loss(self, model, sampled, feat, hist, mask, target, label):
+        count = self.count[sampled]
+        offset = (torch.rand_like(count.float()) * count).long()
+        other = self.choices[sampled, offset]
+        ids = torch.cat([self.goals[sampled], other])
+        blank = hist.new_zeros(2 * len(hist), hist.size(1), hist.size(2))
+        scores, _ = model.sequence(
+            feat.repeat(2, 1, 1), ids, blank, feat.new_zeros(1, len(ids), model.hidden)
+        )
+        # Use observed non-motion channels only. The causally relevant
+        # control is inferred from the last labeled activation interval.
+        requested, alternate = scores[:, :, 4:10].chunk(2)
+        eligible = mask[:, :, 4:10] & label.eq(0).unsqueeze(-1)
+        hits = eligible & target[:, :, 4:10].bool()
+        t = torch.arange(hits.size(1), device=hits.device)[None, :, None]
+        last = torch.where(hits, t, -1).amax(1)
+        valid = (last == last.amax(1, keepdim=True)) & (last >= 0) & (count[:, None] > 0)
+        observed = requested.masked_fill(~hits, -30.0).amax(1)
+        wrong = alternate.masked_fill(~eligible, -30.0).amax(1)
+        loss = F.softplus(wrong) + 0.5 * F.softplus(1.0 + wrong - observed)
+        return masked_mean(loss, valid)
+
+
+class ReplayTeacher:
+    """Distill the previous policy on the same fold's demonstrated requests."""
+
+    @torch.no_grad()
+    def __init__(self, policy, info, sampler, rows):
+        self.policy = copy.deepcopy(policy).eval().requires_grad_(False)
+        device = sampler.device
+        # Build a compact lookup from eligible frames. Held-out frames are
+        # never encoded, including for auxiliary feature targets.
+        allowed = set(map(tuple, info["goals"]))
+        requests, frames, eligible = [], [], []
+        for r in rows:
+            older = schedule([r], info["stage"])
+            ids = older[0]["goal"] if older else r["goal"]
+            keep = bool(older) and tuple(ids) in allowed
+            requests.append(ids)
+            eligible.append(keep)
+            if keep:
+                frames.extend(range(r["offset"], r["offset"] + r["length"]))
+        require(frames, "No matching previous goals")
+        self.requests = torch.tensor(requests, device=device)
+        self.eligible = torch.tensor(eligible, dtype=torch.bool, device=device)
+        source = torch.tensor(sorted(set(frames)), device=device)
+        self.index = torch.zeros(len(sampler.rgb), device=device, dtype=torch.long)
+        self.index[source] = torch.arange(len(source), device=device)
+        self.features = torch.cat([self.policy.vision(sampler.rgb[ids]) for ids in source.split(128)])
+
+    def loss(self, model, sampled, index, feat, hist, mask, status):
+        # Preserve coarse commands separately from newly introduced IDs.
+        ids = self.requests[sampled]
+        keep = self.eligible[sampled, None] & status
+        state = feat.new_zeros(1, len(ids), model.hidden)
+        with torch.no_grad():
+            ref, _ = self.policy.sequence(self.features[self.index[index]], ids, hist, state)
+        out, _ = model.sequence(feat, ids, hist, state)
+        temp = 2.0
+        keys = ref[:, :, :N] / temp
+        pred = out[:, :, :N] / temp
+        target = keys.sigmoid()
+        action_kl = F.softplus(pred) - F.softplus(keys) - target * (pred - keys)
+        # Soft targets help most around an onset or a release. Silent
+        # channels still contribute even when their prevalence is low.
+        valid = keep.unsqueeze(-1) & mask[:, :, :N]
+        weight = valid.float() * (0.15 + target)
+        actions = masked_mean(action_kl, weight)
+        pointer = F.smooth_l1_loss(out[:, :, N : N + 2], ref[:, :, N : N + 2], reduction="none")
+        motion = masked_mean(pointer, keep.unsqueeze(-1) & mask[:, :, N:])
+        state_kl = F.kl_div(
+            (out[:, :, -3:] / temp).log_softmax(-1),
+            (ref[:, :, -3:] / temp).softmax(-1),
+            reduction="none",
+        ).sum(-1)
+        return temp**2 * (actions + 0.25 * masked_mean(state_kl, keep)) + 0.2 * motion
+
+
 def fit(rows, arrays, banks, fold, seed, args, path, parent=None, evidence=None, points=None):
     begin = time.monotonic()
     train = training_rows(rows, fold, args.stage)
@@ -444,8 +556,10 @@ def fit(rows, arrays, banks, fold, seed, args, path, parent=None, evidence=None,
     if parent and args.parent_pull:
         baseline = [(param, param.detach().clone()) for param in model.parameters()]
     sampler = Sampler(train, arrays, device, args)
+    replay = ReplayTeacher(model, info, sampler, train) if args.distill else None
     examples = Examples(evidence, fold, args.stage, args) if evidence else None
     landmarks = PointSampler(points, fold, args.stage, args) if points else None
+    effects = EffectContrast(train, examples, device) if args.effects else None
     history = []
     print("start", path, len(train), "examples", "parent", parent, flush=True)
     for step in range(-args.pretrain, args.steps):
@@ -464,7 +578,9 @@ def fit(rows, arrays, banks, fold, seed, args, path, parent=None, evidence=None,
                 device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"
             ):
                 features = model.vision(batch)
-            aux = aux + args.point_weight * point_loss(model, features.float(), ids, xy)
+            aux = aux + args.point_weight * point_loss(
+                model, features.float(), ids, xy, landmarks.classes, args.recognition
+            )
         if step < 0:
             opt.zero_grad(set_to_none=True)
             aux.backward()
@@ -509,6 +625,14 @@ def fit(rows, arrays, banks, fold, seed, args, path, parent=None, evidence=None,
             cold, _ = model.sequence(feat, goal, blank, state)
             extra, _ = objective(cold, target, mask, label, status, args)
             loss = (loss + args.cold * extra) / (1 + args.cold)
+        if replay:
+            loss = loss + args.distill * replay.loss(
+                model, sampler.draw[step], index, feat, hist, mask, status
+            )
+        if effects:
+            loss = loss + args.effects * effects.loss(
+                model, sampler.draw[step], feat, hist, mask, target, label
+            )
         if sampler.foils:
             loss = loss + args.paired * sampler.pair_loss(model, step, args)
         loss = loss + aux
@@ -602,6 +726,7 @@ def parser():
     p.add_argument("--augment", type=float, default=0.0)
     p.add_argument("--reference", action="store_true")
     p.add_argument("--balance", type=float, default=0.0)
+    p.add_argument("--distill", type=float, default=0.0)
     p.add_argument("--parent-pull", type=float, default=0.0)
     p.add_argument("--seed-children", action="store_true")
     p.add_argument("--stretch", type=float, default=0.0)
@@ -611,7 +736,9 @@ def parser():
     p.add_argument("--cold", type=float, default=0.0)
     p.add_argument("--feedback", type=float, default=0.0)
     p.add_argument(
-        "--vision-type", default="coarse", choices=["patch", "coarse", "fine", "contrast", "spatial"]
+        "--vision-type",
+        default="coarse",
+        choices=["patch", "coarse", "fine", "contrast", "spatial", "spatial_contrast"],
     )
     p.add_argument("--visual-scale", type=float, default=1.0)
     p.add_argument("--points", type=Path)
@@ -619,6 +746,9 @@ def parser():
     p.add_argument("--point-weight", type=float, default=0.04)
     p.add_argument("--evidence", type=Path)
     p.add_argument("--evidence-batch", type=int, default=128)
+    p.add_argument("--recognition", type=float, default=0.0)
+    p.add_argument("--effects", type=float, default=0.0)
+    p.add_argument("--alternatives", type=int, default=1)
     p.add_argument("--evidence-weight", type=float, default=0.2)
     p.add_argument("--pretrain", type=int, default=0)
     p.add_argument("--init", type=Path)
@@ -627,6 +757,13 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    require(not args.effects or args.evidence, "Effect comparisons require labeled families")
+    require(not args.recognition or args.points, "Region identification requires point labels")
+    require(args.alternatives >= 1, "Positive number of alternative goals required")
+    require(
+        not args.distill or (args.init and not args.seed_children),
+        "Distillation requires an unmodified previous policy",
+    )
     require(
         set(args.fold) <= {-1, 0, 1, 2, 3} and (-1 not in args.fold or args.fold == [-1]),
         "Use separate runs for development folds and full-data fitting",
@@ -642,7 +779,10 @@ def main(argv=None):
     rows, fingerprints, arrays = read_banks(args.banks, check=True)
     require(max(r["stage"] for r in rows) <= args.stage, "Unexpected future stage")
     require(args.evidence or args.points or not args.pretrain, "Pretraining needs extra labels")
-    require(not args.points or args.vision_type == "spatial", "Points need spatial attention")
+    require(
+        not args.points or args.vision_type in ("spatial", "spatial_contrast"),
+        "Points need spatial attention",
+    )
     points = read_points(args.points, rows, args.device) if args.points else None
     cfg["point_files"] = points[0] if points else None
     evidence = (

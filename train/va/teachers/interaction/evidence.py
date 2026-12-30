@@ -46,6 +46,8 @@ class Examples:
         self.files, rows, self.frames = data
         device = self.frames.device
         self.rows = [r for r in rows if r["stage"] <= stage and r["fold"] != fold]
+        require(self.rows, "No eligible visual labels")
+        self.alternatives = args.alternatives
         by_family = defaultdict(set)
         for r in self.rows:
             if r["state"]:
@@ -74,8 +76,18 @@ class Examples:
     def batch(self, step):
         i = self.sample[step]
         count = self.count[i]
-        j = (torch.rand(len(i), device=i.device) * count).long()
-        return self.frames[self.index[i]], self.goals[i], self.noise[i, j], self.state[i], count > 0
+        if self.alternatives == 1:
+            j = (torch.rand(len(i), device=i.device) * count).long()
+            others = self.noise[i, j]
+        else:
+            # Each row has its own set of mutually exclusive training labels.
+            # Rotate the set by a random offset and sample without replacement
+            # until the row runs out of eligible alternatives.
+            variants = torch.arange(self.alternatives, device=i.device)
+            offset = (torch.rand(len(i), device=i.device) * count).long()
+            j = (variants[None] + offset[:, None]) % count[:, None].clamp_min(1)
+            others = self.noise[i[:, None], j]
+        return self.frames[self.index[i]], self.goals[i], others, self.state[i], count > 0
 
 
 def predict_initial(model, feat, ids):
@@ -96,9 +108,15 @@ def satisfaction(raw):
 
 def evidence_loss(model, feat, ids, other, status, valid):
     raw = predict_initial(model, feat, ids)
-    counter = predict_initial(model, feat, other)
     pos = satisfaction(raw)
-    neg = satisfaction(counter)
+    if other.ndim == 3:
+        # Use the hardest contradiction from a small subset of known labels.
+        # There is no claim about items outside the annotated family.
+        k = other.size(1)
+        counter = predict_initial(model, feat.repeat_interleave(k, 0), other.flatten(0, 1))
+        neg = satisfaction(counter).view(len(feat), k).amax(1)
+    else:
+        neg = satisfaction(predict_initial(model, feat, other))
     target = F.binary_cross_entropy_with_logits(pos, status)
     foil = F.softplus(neg) + 0.5 * F.softplus(1 + neg - pos)
     return target + (valid * foil).sum() / valid.sum().clamp_min(1)

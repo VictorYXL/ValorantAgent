@@ -79,9 +79,11 @@ class TeacherTest(unittest.TestCase):
         from train.va.teachers.interaction.curriculum import arguments
 
         for phase in range(1, 5):
+
             def config(joint):
                 cmd = arguments(Path("source"), Path("runs"), phase, joint=joint)
                 return vars(train.parser().parse_args(cmd))
+
             staged, joint = config(False), config(True)
             self.assertEqual(staged.pop("stage"), phase)
             self.assertEqual(joint.pop("stage"), 4)
@@ -93,10 +95,13 @@ class TeacherTest(unittest.TestCase):
     def test_pair_loss_uses_training_examples_only(self):
         args = options("--paired", "0.1", "--pair-batch", "2")
         rows = [episode(i) for i in (0, 1)]
-        rows.extend(episode(i, verb="release", outcome="already", boundary=0, change=0)
-                    for i in (0, 1))
-        arrays = (torch.zeros(12, SIZE[1], SIZE[0], 3, dtype=torch.uint8),
-                  torch.zeros(12, N+2), torch.zeros(12, dtype=torch.bool), None)
+        rows.extend(episode(i, verb="release", outcome="already", boundary=0, change=0) for i in (0, 1))
+        arrays = (
+            torch.zeros(12, SIZE[1], SIZE[0], 3, dtype=torch.uint8),
+            torch.zeros(12, N + 2),
+            torch.zeros(12, dtype=torch.bool),
+            None,
+        )
         selected = train.training_rows(rows, 0, 1)
         sampler = train.Sampler(selected, arrays, torch.device("cpu"), args)
         self.assertEqual(sampler.foils["ids"].tolist(), [0])
@@ -106,6 +111,99 @@ class TeacherTest(unittest.TestCase):
         loss.backward()
         self.assertTrue(torch.isfinite(loss))
         self.assertTrue(model.tokens.weight.grad.abs().sum() > 0)
+
+    def test_replay_uses_prior_requests_and_matching_frames(self):
+        args = options("--stage", "3")
+        rows = [episode(0, "vandal", stage=2), episode(1, "orb", stage=4)]
+        device = torch.device("cpu")
+        rgb = torch.randint(0, 256, (12, SIZE[1], SIZE[0], 3), dtype=torch.uint8)
+        arrays = (rgb, torch.zeros(12, N + 2), torch.zeros(12, dtype=torch.bool), None)
+        sampler = train.Sampler(rows, arrays, device, args)
+        model = Policy([len(v) for v in trial_goals.FIELDS.values()], N, width=8, hidden=16).eval()
+        generic = episode(item="weapon")["goal"]
+        replay = train.ReplayTeacher(model, dict(stage=2, goals=[generic]), sampler, rows)
+        self.assertEqual(replay.requests[0].tolist(), generic)
+        self.assertEqual(replay.eligible.tolist(), [True, False])
+        self.assertEqual(len(replay.features), 6)
+        x = model.vision(rgb).view(2, 6, -1)
+        mask = torch.ones(2, 6, N + 2, dtype=torch.bool)
+        status = torch.ones(2, 6, dtype=torch.bool)
+
+        def value(features):
+            return replay.loss(
+                model,
+                torch.arange(2),
+                torch.arange(12).view(2, 6),
+                features,
+                torch.zeros_like(mask, dtype=torch.float32),
+                mask,
+                status,
+            )
+
+        self.assertLess(abs(value(x).item()), 1e-6)
+        other = x.clone()
+        other[1] += 100.0
+        self.assertLess(abs(value(other).item()), 1e-6)
+        self.assertGreater(value(x + 1).item(), 1e-8)
+        self.assertFalse(any(p.requires_grad for p in replay.policy.parameters()))
+
+    def test_alternatives_are_exclusive_and_fold_local(self):
+        from train.va.teachers.interaction.evidence import Examples, evidence_loss
+
+        args = options("--alternatives", "3", "--evidence-batch", "4")
+        rows = [
+            dict(episode(i % 2, name), family="same", state=1, index=i)
+            for i, name in enumerate(("vandal", "phantom", "guardian", "operator", "stinger"))
+        ]
+        frames = torch.zeros(len(rows), SIZE[1], SIZE[0], 3, dtype=torch.uint8)
+        for row in rows:
+            row["goal"] = tuple(row["goal"])
+        sampler = Examples(({}, rows, frames), 1, 3, args)
+        x, ids, other, status, valid = sampler.batch(0)
+        self.assertEqual(set(sampler.groups), {"group0"})
+        allowed = {tuple(row["goal"]) for row in rows if row["fold"] == 0}
+        for a, choices in zip(ids.tolist(), other.tolist()):
+            self.assertEqual(set(map(tuple, choices)), allowed - {tuple(a)})
+        model = Policy(
+            [len(v) for v in trial_goals.FIELDS.values()],
+            N,
+            width=8,
+            hidden=16,
+            vision_type="spatial_contrast",
+        )
+        loss = evidence_loss(model, model.vision(x), ids, other, status, valid)
+        loss.backward()
+        self.assertTrue(torch.isfinite(loss))
+        torch.jit.script(model.eval())
+
+    def test_effect_contrast_uses_only_demonstrated_alternatives(self):
+        from types import SimpleNamespace
+        from train.va.teachers.interaction.points import point_loss
+
+        rows = [episode(i, name) for i, name in enumerate(("vandal", "phantom", "operator"))]
+        rows[2]["buttons"] = 0
+        visual = SimpleNamespace(rows=[dict(row, family="family", state=1) for row in rows])
+        contrast = train.EffectContrast(rows, visual, "cpu")
+        self.assertEqual(contrast.count.tolist(), [1, 1, 0])
+        self.assertEqual(contrast.choices[0, 0].tolist(), rows[1]["goal"])
+        model = Policy(
+            [len(v) for v in trial_goals.FIELDS.values()], N, width=8, hidden=16, vision_type="spatial"
+        )
+        x = model.vision(torch.zeros(6, SIZE[1], SIZE[0], 3, dtype=torch.uint8))
+        features = x.view(3, 2, -1)
+        history = torch.zeros(3, 2, N + 2)
+        target = history.clone()
+        target[:, 1, 4] = 1
+        mask = torch.ones_like(target, dtype=torch.bool)
+        labels = torch.zeros(3, 2, dtype=torch.long)
+        args = model, torch.arange(3), features, history, mask
+        self.assertEqual(contrast.loss(*args, history, labels).item(), 0.0)
+        loss = contrast.loss(*args, target, labels)
+        self.assertGreater(loss.item(), 0.0)
+        classes = torch.tensor([r["goal"] for r in rows])
+        point = point_loss(model, features[:, 0], classes, torch.zeros(3, 2), classes, 0.1)
+        (loss + point).backward()
+        self.assertTrue(torch.isfinite(model.query.weight.grad).all())
 
     def test_sampler_keeps_unknown_controls_masked(self):
         row = episode(motion=0)
