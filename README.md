@@ -59,7 +59,13 @@ game window and stop controls before sending input.
 
 - F8 executes the next task while the game is focused.
 - F9 skips the current task.
-- F12 ends the session, stops recording and unloads the model.
+- F12 ends the session early or retries a failed save.
+
+Completing or skipping the final queue entry automatically ends the session.
+The console waits for input release and task logging, stops recording, unloads
+the model and clears the queue. Save the queue beforehand to reuse it. Other
+entries still wait for F8. A timeout, loss of focus or execution error keeps
+the current entry available for retry or F9.
 
 The default recording directory is `../others/experiments/va/<version>/`.
 On Linux, run `python scripts/agent/observer.py` to inspect the console and
@@ -72,8 +78,24 @@ Select the trial model explicitly. The console keeps existing packages first.
 Use the usual F8 workflow for a device-enabled package in an authorized
 single-player trial. Verify the game window, Pico, sensitivity and stop controls.
 F9 skips and F12 stops as usual. Model-reported failure keeps the current task
-in the queue. To override the package sensitivity, set `VA_MOUSE_SENSITIVITY`
-to the positive in-game value before launching.
+in the queue.
+
+New interaction teacher packages default to **1.0**. With the in-game aim
+sensitivity set to **1.0**, launch `scripts\agent\start.cmd` directly.
+The console uses `sensitivity` from the package's `model.json`. A mismatch
+changes the physical turn angle. Check `tasks[].sensitivity` in `result.json`
+to confirm the value used during a trial.
+
+Earlier packages such as `v0.5_e6` still specify `0.3`. To run one at 1.0,
+close the console and launch it from the repository in PowerShell.
+
+```powershell
+$env:VA_MOUSE_SENSITIVITY = "1.0"
+.\scripts\agent\start.cmd
+```
+
+This override applies to programs started from that PowerShell session.
+If your in-game aim sensitivity differs, use its actual positive value.
 
 Recurrent packages exported for diagnosis (`shadow_only` true or omitted)
 can only run in offline replay. A legacy `VA_SHADOW=1` setting also blocks
@@ -95,7 +117,7 @@ The following settings illustrate the manifest fields.
   "frame_size": [384, 216],
   "step_ms": 50,
   "hidden_size": 128,
-  "sensitivity": 0.3,
+  "sensitivity": 1.0,
   "mouse_scale": 9.0,
   "shadow_only": false
 }
@@ -117,8 +139,9 @@ choose controls, done or failed by argmax. Terminal steps send no controls.
 Previous action contains binary key decisions and the two encoded mouse
 values before rounding. History starts at zero for each task.
 
-Run `python -B -m unittest discover -s tests -v` from this checkout for the
-synthetic policy, mock device and recording tests.
+The Linux workspace keeps the synthetic policy, mock device and recording
+tests under `../others/temp/tests/va`. From the repository root run
+`python -B -m unittest discover -s ../others/temp/tests/va -v`.
 
 ## Linux training
 

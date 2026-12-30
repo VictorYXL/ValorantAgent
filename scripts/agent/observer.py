@@ -58,12 +58,13 @@ if os.name == "nt":
 else:
     u = None
 
+from utils.trial_goals import selectable
 from scripts.agent.selection import CATALOG, describe, options
 from agent.va.observer_policy import SLOTS, validate_visit
 
 
 def configure(package):
-    choices = package.choices
+    choices = [g for g in package.choices if selectable(g)]
     fields = package.goal_codec.FIELDS if package.recurrent else codec.VOCAB["fields"]
     CATALOG.update(
         model=package.path.name,
@@ -146,6 +147,8 @@ def queue_entry(goal):
         raise ValueError("Unsupported task combination")
     schema = PACKAGE.goal_codec
     parts = [describe(schema.decode(schema.encode(g)), schema) for g in group]
+    if not all(selectable(p["goal"]) for p in parts):
+        raise ValueError("Release requires primary, secondary or spike")
     ids = [p["ids"] for p in parts]
     if any(row not in GOALS.values() for row in ids):
         raise ValueError("Unsupported goal")
@@ -336,39 +339,42 @@ def end_experiment():
         threading.Thread(target=finish_experiment).start()
 
 
+def advance_queue(message):
+    """Called under lock only after execution or an explicit skip."""
+    state["cursor"] += 1
+    state["revision"] += 1
+    if state["cursor"] == len(state["queue"]):
+        end_experiment()
+    else:
+        state["status"] = message + " · 等待 F8"
+
+
 def perform(job, hwnd, title):
     try:
         result = infer(job, hwnd, cancel)
-        status = "执行已中止" if cancel.is_set() else "动作已发送"
         result["title"] = title
     except Exception as exc:
         status = "执行中止 · " + str(exc)
         result = None
     with lock:
-        if skipping.is_set() and not state["ending"]:
-            state["cursor"] += 1
-            state["revision"] += 1
-            status = "Skipped · " + (
-                "等待 F8" if state["cursor"] < len(state["queue"]) else "已到队尾"
-            )
+        state.update(running=False, output=result)
+        if state["ending"]:
+            return
+        if skipping.is_set():
+            advance_queue("Skipped")
         elif cancel.is_set():
-            status = "执行已中止 · 保留当前任务"
-        elif result and result.get("error"):
-            status = result["error"] + " · 保留当前任务"
-        elif result and result.get("termination") == "model_failed":
-            status = "Model reported failure. Task retained."
-        elif result is not None:
-            state["cursor"] += 1
-            state["revision"] += 1
-            message = "Model stopped. Check the recording." if result.get("loop") else "动作已发送"
-            status = message + " · " + (
-                "等待下一次 F8" if state["cursor"] < len(state["queue"]) else "已到队尾"
+            state["status"] = "执行已中止 · 保留当前任务"
+        elif result is None:
+            state["status"] = status
+        elif result.get("error"):
+            state["status"] = result["error"] + " · 保留当前任务"
+        elif result.get("termination") == "model_failed":
+            state["status"] = "Model reported failure. Task retained."
+        else:
+            message = (
+                "Model stopped. Check the recording." if result.get("loop") else "动作已发送"
             )
-        state.update(
-            running=False,
-            status=state["status"] if state["ending"] else status,
-            output=result,
-        )
+            advance_queue(message)
 
 
 def handle(key, hwnd):
@@ -387,11 +393,7 @@ def handle(key, hwnd):
                 cancel.set()
                 state["status"] = "正在停止并跳过当前任务"
             else:
-                state["cursor"] += 1
-                state["revision"] += 1
-                state["status"] = "Skipped · " + (
-                    "等待 F8" if state["cursor"] < len(state["queue"]) else "已到队尾"
-                )
+                advance_queue("Skipped")
             return
         if key != "F8" or not hwnd or state["running"]:
             return

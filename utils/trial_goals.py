@@ -4,7 +4,8 @@ from . import task_codec as base
 
 VERSION = "goal_v1_trial"
 TASKS = ("acquire", "release")
-ITEMS = ("spike", "orb", "weapon")
+SLOTS = ("primary", "secondary")
+ITEMS = ("spike", "orb", "weapon", *SLOTS)
 # Shared wire names for saved queues and exported package labels.
 ITEM_CODES = {item: code for code, item in base.VOCAB["item_aliases"].items()}
 FIELDS = {
@@ -15,6 +16,14 @@ FIELDS = {
 # The frozen purchase vocabulary interleaves weapons and armor.
 WEAPON_IDS = frozenset((*range(2, 7), *range(10, 23)))
 ITEM_IDS = WEAPON_IDS | {FIELDS["item_id"].index(k) for k in ITEMS}
+
+
+def field_sizes(*, include_slots=True):
+    """The original trial vocabulary ended immediately before the slot names."""
+    return [
+        len(values) if include_slots or field != "item_id" else len(values) - len(SLOTS)
+        for field, values in FIELDS.items()
+    ]
 
 
 def encode(goal):
@@ -48,3 +57,8 @@ def decode(ids):
         "task_id": FIELDS["task_id"][task],
         "params": {"item_id": FIELDS["item_id"][item]},
     }
+
+
+def selectable(goal):
+    """Legacy package IDs remain decodable for archived recordings."""
+    return goal["task_id"] != "release" or goal["params"]["item_id"] in (*SLOTS, "spike")

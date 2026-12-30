@@ -76,7 +76,7 @@ legend{padding:0;color:var(--muted)}
 .mode:has(:disabled){color:#8a99ad;cursor:not-allowed}
 label[for=model]{margin-bottom:6px}
 </style>
-<header><h1>Valorant Agent</h1><div class="keys"><kbd>F8</kbd> 开始 / 执行下一项　<kbd>F9</kbd> 跳过当前项　<kbd>F12</kbd> 结束实验</div></header>
+<header><h1>Valorant Agent</h1><div class="keys"><kbd>F8</kbd> 开始 / 执行下一项　<kbd>F9</kbd> 跳过当前项　末项完成或跳过后自动保存　<kbd>F12</kbd> 提前结束</div></header>
 <main>
 <div class="column">
 <section><div class="bar"><h2>智能体配置</h2><small>Pico · {{PICO_PORT}}</small></div>
@@ -286,7 +286,7 @@ function show(s){
    el('model').replaceChildren(...s.models.map(name=>new Option(name,name)))
  el('model').value=s.model
  el('model').disabled=s.ready||s.loading||s.ending||s.running||s.end_error||!!s.queue.length
- el('switchHint').textContent=s.ready?'按 F12 结束并卸载后可切换模型':s.queue.length?'清空队列后可切换模型':'选择模型后点击加载'
+ el('switchHint').textContent=s.end_error?'按 F12 重试结束实验':s.ending?'正在保存并卸载模型':s.ready?'队列结束后自动卸载，可按 F12 提前结束':s.queue.length?'清空队列后可切换模型':'选择模型后点击加载'
  el('load').disabled=s.ready||s.loading||s.ending||s.end_error
  el('load').textContent=s.ready?'已加载':s.loading?'加载中…':'加载模型'
  el('focus').textContent=s.focused?'游戏在前台':'等待切回游戏'
