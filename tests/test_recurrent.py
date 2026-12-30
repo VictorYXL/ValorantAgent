@@ -133,6 +133,23 @@ class RecurrentTest(unittest.TestCase):
             json.dumps(dict(self.metadata, **updates))
         )
 
+    def test_localized_selection_and_export_aliases(self):
+        from scripts.agent import selection
+
+        self.assertEqual(set(selection.NAMES), set(selection.TASKS))
+        for key, values in selection.options(trial_goals.FIELDS).items():
+            labels = selection.NAMES if key == "task_id" else selection.TEXT
+            for value in values:
+                self.assertRegex(labels.get(value, value), r"[\u4e00-\u9fff]")
+        aliases = selection.CATALOG["item_aliases"]
+        for index in trial_goals.ITEM_IDS:
+            goal = trial_goals.decode([9, index, 0, 0, 0, 0, 0])
+            title = selection.describe(goal, trial_goals)["title"]
+            self.assertNotRegex(title, r"[a-zA-Z]")
+            item = goal["params"]["item_id"]
+            goal["params"]["item_id"] = aliases.get(item, item)
+            self.assertEqual(trial_goals.encode(goal)[1], index)
+
     def test_vocabulary_isolated(self):
         frozen = [6, 0, 0, 0, 0, 0, 0]
         self.assertEqual(trial_goals.decode(frozen), task_codec.decode(frozen))

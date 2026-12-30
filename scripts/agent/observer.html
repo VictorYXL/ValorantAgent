@@ -140,7 +140,6 @@ function fillOptions(field,values,allowed,previous,title=v=>v){
 }
 function taskOptions(){
  const field=el('task')
- catalog.tasks=[...new Set(catalog.choices.map(g=>g.task_id))]
  fillOptions(field,catalog.options.task_id,new Set(catalog.tasks),field.value,id=>catalog.names[id]||id)
 }
 function selectTask(saved){
@@ -149,7 +148,7 @@ function selectTask(saved){
  el('params').replaceChildren()
  for(const key of catalog.fields[task]){
    const label=document.createElement('label'),input=document.createElement('select')
-   label.textContent=key==="item_id"&&task!=="buy"?"Item":catalog.labels[key]||key
+   label.textContent=catalog.labels[key]||key
    input.id=key
    const allowed=new Set(rows.map(r=>r.params[key]))
    const values=allowed.has(null)?[null,...catalog.options[key]]:catalog.options[key]
@@ -198,7 +197,7 @@ function update(){
        }
      }
    }
-   fillOptions(field,['',...catalog.options.item_id],allowed,previous,v=>v||'不添加')
+   fillOptions(field,['',...catalog.options.item_id],allowed,previous,v=>catalog.text[v]||v||'不添加')
    field.disabled=allowed.size===1
    if(field.value)used.push(field.value)
    field.onchange=update
@@ -223,7 +222,8 @@ function edit(action,index){
 function saveTasks(){
  if(!current?.queue.length)return
  const payload={format:'test_va.queue.v1',tasks:current.queue.map(row=>row.goal)}
- const file=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})
+ const serialize=(key,value)=>key==='item_id'?(catalog.item_aliases[value]??value):value
+ const file=new Blob([JSON.stringify(payload,serialize,2)],{type:'application/json'})
  const link=document.createElement('a')
  link.href=URL.createObjectURL(file)
  link.download='va_task_list-'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.json'

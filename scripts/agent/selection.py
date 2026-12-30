@@ -6,24 +6,19 @@ from utils.goals import goal_adapter
 
 TASKS = trial_goals.FIELDS["task_id"][1:]
 NAMES = dict(
-    zip(
-        TASKS,
-        [
-            "购买",
-            "移动到区域",
-            "驻守区域",
-            "架点",
-            "使用技能",
-            "拾取爆能器",
-            "安装爆能器",
-            "拆除爆能器",
-            "Acquire",
-            "Release",
-        ],
-    )
+    buy="购买",
+    move_to="移动到区域",
+    hold_area="驻守区域",
+    hold_angle="架点",
+    use_ability="使用技能",
+    pickup_spike="拾取爆能器",
+    plant="安装爆能器",
+    defuse="拆除爆能器",
+    acquire="拾取",
+    release="丢弃",
 )
 LABELS = dict(
-    item_id="商品",
+    item_id="物品",
     recipient="接收者",
     region_id="区域",
     ability_id="技能",
@@ -31,6 +26,9 @@ LABELS = dict(
     target_id="目标编号",
 )
 TEXT = dict(
+    spike="爆能器",
+    weapon="任意武器",
+    orb="终极技能法球",
     self="自己",
     teammate="队友",
     region="区域",
@@ -75,6 +73,7 @@ CATALOG = dict(
     tasks=TASKS,
     names=NAMES,
     labels=LABELS,
+    item_aliases={v: k for k, v in codec.VOCAB["item_aliases"].items()},
     text=TEXT,
     fields=PARAMS,
     options=options(codec.VOCAB["fields"]),

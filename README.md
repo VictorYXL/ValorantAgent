@@ -38,6 +38,9 @@ queue and load the model. The web queue supplies the high-level commands.
 Local and remote VLM providers are not included.
 
 Optional JSON task lists live in `../data/va_task_lists/` outside Git.
+The console displays Chinese task names, parameter labels and queue titles.
+Saved lists use stable task IDs and English item aliases where defined.
+Older lists with canonical item names remain valid.
 Set `VA_TASK_LIST_DIR` to use a different directory. The console can also
 create queues manually and import or export `test_va.queue.v1` files.
 An empty or missing directory leaves those controls available. Copy
