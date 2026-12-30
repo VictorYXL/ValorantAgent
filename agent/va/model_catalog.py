@@ -4,7 +4,8 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from utils import task_codec as codec
+from utils import task_codec as codec, trial_goals
+from .recurrent_config import RecurrentConfig
 
 
 @dataclass(frozen=True)
@@ -14,6 +15,11 @@ class Package:
     protocol: str
     expected: str | None = None
     sequences: tuple = ()
+    recurrent: RecurrentConfig | None = None
+
+    @property
+    def goal_codec(self):
+        return trial_goals if self.recurrent else codec
 
     def encode_group(self, rows):
         if len(rows) == 1 and rows[0] in self.goals.values():
@@ -25,7 +31,7 @@ class Package:
 
     @property
     def rolling(self):
-        return self.protocol in ("waypoints", "controls_v1", "unified_v1")
+        return self.protocol in ("waypoints", "controls_v1", "unified_v1", "recurrent_v1")
 
     @property
     def limit(self):
@@ -37,7 +43,7 @@ class Package:
 
     @property
     def choices(self):
-        return [codec.decode(row) for row in self.goals.values()]
+        return [self.goal_codec.decode(row) for row in self.goals.values()]
 
 
 def package_checksums(path):
@@ -88,6 +94,7 @@ def read_package(path):
     if not isinstance(config, dict) or config.get("protocol") not in (
         "waypoints",
         "controls_v1",
+        "recurrent_v1",
         "unified_v1",
         "sequence",
         "visit",
@@ -123,8 +130,11 @@ def read_package(path):
         ):
             raise ValueError("Invalid goal sequence encoding")
         sequences[names] = ids
+    recurrent = None
+    if config["protocol"] == "recurrent_v1":
+        recurrent = RecurrentConfig.parse(config)
     package = Package(
-        path, goals, config["protocol"], config.get("sha256"), tuple(sequences.items())
+        path, goals, config["protocol"], config.get("sha256"), tuple(sequences.items()), recurrent
     )
     if any(not isinstance(row, list) for row in goals.values()):
         raise ValueError("Expected goal vectors")
@@ -146,7 +156,10 @@ def discover(root):
     return dict(
         sorted(
             packages.items(),
-            key=lambda pair: (pair[1].rolling, pair[0].casefold()),
+            # A trial package must not displace the previous default.
+            key=lambda pair: (
+                pair[1].recurrent is None, pair[1].rolling, pair[0].casefold()
+            ),
             reverse=True,
         )
     )

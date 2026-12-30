@@ -63,6 +63,60 @@ On Linux, run `python scripts/agent/observer.py` to inspect the console and
 load models without Windows hotkeys, capture or device execution.
 Set `VA_NO_BROWSER=1` for headless use.
 
+### Recurrent trial packages
+
+Select the trial model explicitly. The console keeps existing packages first.
+Use the usual F8 workflow for a device-enabled package in an authorized
+single-player trial. Verify the game window, Pico, sensitivity and stop controls.
+F9 skips and F12 stops as usual. Model-reported failure keeps the current task
+in the queue. To override the package sensitivity, set `VA_MOUSE_SENSITIVITY`
+to the positive in-game value before launching.
+
+Recurrent packages exported for diagnosis (`shadow_only` true or omitted)
+can only run in offline replay. A legacy `VA_SHADOW=1` setting also blocks
+the live runner. With recording enabled, `result.json` names each RGB trace.
+Check the predictions in `plans`, actions in `events`, and `termination`
+against the recording.
+
+Each package has a TorchScript `policy.pt`, a `goals.json` object mapping
+names to supported seven-integer vectors and a `model.json` manifest.
+Use the lowercase SHA256 digest of the policy for `sha256`.
+The following settings illustrate the manifest fields.
+
+```json
+{
+  "protocol": "recurrent_v1",
+  "goal_version": "goal_v1_trial",
+  "sha256": "<64 lowercase hex characters>",
+  "keys": ["W", "A", "S", "D", "one", "two", "three", "four", "G", "F", "Shift", "Space", "Ctrl"],
+  "frame_size": [384, 216],
+  "step_ms": 50,
+  "hidden_size": 128,
+  "sensitivity": 0.3,
+  "mouse_scale": 9.0,
+  "shadow_only": false
+}
+```
+
+`utils/trial_goals.py` keeps the existing vocabulary IDs and appends
+`acquire` (9), `release` (10), `spike` (153), `orb` (154) and `weapon` (155).
+An individual trial goal uses the verb and item followed by five zeros.
+For example, `[9,153,0,0,0,0,0]` selects `acquire` with `item_id=spike`.
+Only listed goals are selectable.
+
+For K keys and D hidden units, `forward(rgb, goal, previous, state)` takes
+uint8 RGB `[1,H,W,3]`, int64 goal `[1,7]`, float32 previous action
+`[1,K+2]` and float32 state `[1,1,D]`. It returns float32 logits and
+mouse values `[1,K+5]` and the next float32 state `[1,1,D]`. Positive
+key logits hold the corresponding controls. The next two values encode
+`asinh(mouse_counts * sensitivity / mouse_scale)`. The final three logits
+choose controls, done or failed by argmax. Terminal steps send no controls.
+Previous action contains binary key decisions and the two encoded mouse
+values before rounding. History starts at zero for each task.
+
+Run `python -B -m unittest discover -s tests -v` from this checkout for the
+synthetic policy, mock device and recording tests.
+
 ## Linux training
 
 From the repository root run `uv sync --locked --python 3.12 --extra train`

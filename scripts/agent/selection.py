@@ -1,10 +1,10 @@
 """Browser task selection, independent of the model's supported goals."""
 
-from utils import task_codec as codec
+from utils import task_codec as codec, trial_goals
 from utils.goals import CAT
 from utils.goals import goal_adapter
 
-TASKS = codec.VOCAB["fields"]["task_id"][1:]
+TASKS = trial_goals.FIELDS["task_id"][1:]
 NAMES = dict(
     zip(
         TASKS,
@@ -17,6 +17,8 @@ NAMES = dict(
             "拾取爆能器",
             "安装爆能器",
             "拆除爆能器",
+            "Acquire",
+            "Release",
         ],
     )
 )
@@ -61,9 +63,12 @@ PARAMS = {
     task: list(properties(properties(ref)["params"]["$ref"]))
     for task, ref in SCHEMA["discriminator"]["mapping"].items()
 }
-OPTIONS = {
-    k: [v for v in vs[1:] if v is not None] for k, vs in codec.VOCAB["fields"].items()
-}
+PARAMS.update({k: ["item_id"] for k in trial_goals.TASKS})
+
+
+def options(fields):
+    return {k: [v for v in vs[1:] if v is not None] for k, vs in fields.items()}
+
 
 CATALOG = dict(
     vocab=codec.VOCAB["fields"],
@@ -72,14 +77,14 @@ CATALOG = dict(
     labels=LABELS,
     text=TEXT,
     fields=PARAMS,
-    options=OPTIONS,
+    options=options(codec.VOCAB["fields"]),
 )
 
 
-def describe(goal):
+def describe(goal, goal_codec=codec):
     params = goal["params"]
     title = " · ".join(
         [NAMES.get(goal["task_id"], goal["task_id"])]
         + [TEXT.get(v, v) for v in params.values() if v is not None]
     )
-    return dict(goal=goal, title=title, ids=codec.encode(goal))
+    return dict(goal=goal, title=title, ids=goal_codec.encode(goal))

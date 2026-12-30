@@ -51,15 +51,14 @@ def rolling_actions(
     prev = None
 
     after = base
-    controls = log.get("protocol") == "controls_v1"
+    controls = log.get("protocol") in ("controls_v1", "recurrent_v1")
+    period = log.get("step_ms", 100) / 1000
     if controls:
         predict.reset()
     publish.wants_minimap = (
         controls and getattr(predict, "wants_minimap", False) is True
     )
-    publish.scene_size = (
-        getattr(predict, "scene_size", None) if publish.wants_minimap else None
-    )
+    publish.scene_size = getattr(predict, "scene_size", None) if controls else None
     rec.on_rgb = publish
     try:
         if rec.data["source"] == "log_only":
@@ -119,7 +118,7 @@ def rolling_actions(
                 trace.append(rgb)
                 if minimaps is not None and publish.wants_minimap:
                     minimaps.append(current[2].copy())
-            if action["op"] == "done":
+            if action["op"] in ("done", "failed"):
                 return
 
             def on_press(kind):
@@ -138,19 +137,21 @@ def rolling_actions(
                     dispatch_s=time.monotonic() - rec.started,
                 )
                 yield part, on_press
-            after = max(stamp + 0.1, time.monotonic())
-            # Give a fresh 80 ms motion trajectory time to reach the device.
-            if action.get("demo", {}).get("mode") == "visual_tracking":
-                after = max(after, part["dispatch_s"] + rec.started + 0.09)
+            # Follow the model clock despite frame jitter. Never reuse an old
+            # observation to catch up after a slow prediction or device receipt.
+            origin = after if "step_ms" in log and stamp < after + period else stamp
+            after = max(origin + period, time.monotonic())
     finally:
         rec.on_rgb = None
         if control is not None:
             control.stop()
 
 
-def session(folder, job, goal, u, hwnd, cancel, predict, captured):
+def session(folder, job, goal, u, hwnd, cancel, predict, captured=None):
     rec = None
-    log = dict(**job, goal_v1=goal, events=[], model=folder.name)
+    log = dict(job, events=[], model=folder.name)
+    if "goal_version" not in job:
+        log["goal_v1"] = goal
     pico = None
     start = time.monotonic()
 
@@ -246,7 +247,10 @@ def session(folder, job, goal, u, hwnd, cancel, predict, captured):
                         if motion:
                             motion.submit(held, action)
                         else:
-                            dispatch(pico, held, action, check)
+                            dispatch(
+                                pico, held, action, check,
+                                period=log.get("step_ms", 100) / 1000,
+                            )
                     elif op == "move":
                         x, y = action["xy"]
                         if not (0 <= x < image.width and 0 <= y < image.height):
@@ -335,17 +339,10 @@ def session(folder, job, goal, u, hwnd, cancel, predict, captured):
                     if log["error"].startswith("Control loop timed out")
                     else "interrupted"
                 )
+            elif log["plans"] and log["plans"][-1]["op"] == "failed":
+                log["termination"] = "model_failed"
             elif log["plans"] and log["plans"][-1]["op"] == "done":
-                demo = log["plans"][-1].get("demo", {})
-                log["termination"] = (
-                    "pickup_prompt"
-                    if demo.get("state") == "pickup_prompt"
-                    else (
-                        "contact_review"
-                        if demo.get("mode") == "visual_tracking"
-                        else "timed_action_end" if demo else "model_done"
-                    )
-                )
+                log["termination"] = "model_done"
             else:
                 log["termination"] = "interrupted"
             plans = log["plans"]
@@ -385,6 +382,7 @@ def session(folder, job, goal, u, hwnd, cancel, predict, captured):
     if rolling:
         return dict(
             loop=True,
+            termination=log["termination"],
             error=log.get("error"),
             capture_hz=log["capture_hz"],
             observation_hz=log["observation_hz"],
@@ -408,12 +406,12 @@ def session(folder, job, goal, u, hwnd, cancel, predict, captured):
 
 
 class _WarmPredictor:
-    """Keep navigation warmup and all calls on the same worker across tasks."""
+    """Keep model warmup and all calls on the same worker across tasks."""
 
     def __init__(self, loader, model):
         from concurrent.futures import ThreadPoolExecutor
 
-        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="navigation")
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="va-policy")
         try:
             self.policy = self.pool.submit(loader, model).result()
         except BaseException:
@@ -439,9 +437,11 @@ def prepare(model, u):
     from agent.va.model_catalog import read_package
 
     package = read_package(model)
+    if package.recurrent and package.recurrent.offline_only:
+        raise ValueError("This package is restricted to offline replay")
     predict = (
         _WarmPredictor(load_policy, model)
-        if (model / "navigation.json").is_file()
+        if package.recurrent or (model / "navigation.json").is_file()
         else load_policy(model)
     )
 
@@ -449,6 +449,18 @@ def prepare(model, u):
 
     def run(job, hwnd, cancel):
         protocol = package.protocol
+        if package.recurrent:
+            package.goal_codec.decode(job["goal_ids"])
+            package.encode_group([job["goal_ids"]])
+            job = dict(
+                job,
+                goal_version=package.goal_codec.VERSION,
+                step_ms=package.recurrent.step_ms,
+                sensitivity=predict.sensitivity,
+                mouse_scale=predict.mouse_scale,
+                frame_size=predict.scene_size,
+                keys=predict.keys,
+            )
         if protocol == "unified_v1":
             ids = job["goal_ids"]
             rows = ids if isinstance(ids[0], list) else [ids]

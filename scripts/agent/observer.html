@@ -149,7 +149,7 @@ function selectTask(saved){
  el('params').replaceChildren()
  for(const key of catalog.fields[task]){
    const label=document.createElement('label'),input=document.createElement('select')
-   label.textContent=catalog.labels[key]||key
+   label.textContent=key==="item_id"&&task!=="buy"?"Item":catalog.labels[key]||key
    input.id=key
    const allowed=new Set(rows.map(r=>r.params[key]))
    const values=allowed.has(null)?[null,...catalog.options[key]]:catalog.options[key]
@@ -287,14 +287,6 @@ function show(s){
  el('model').value=s.model
  el('model').disabled=s.ready||s.loading||s.ending||s.running||s.end_error||!!s.queue.length
  el('switchHint').textContent=s.ready?'按 F12 结束并卸载后可切换模型':s.queue.length?'清空队列后可切换模型':'选择模型后点击加载'
- if(JSON.stringify(catalog.purchase_sequences)!==JSON.stringify(s.purchase_sequences)||catalog.basket_limit!==s.basket_limit||JSON.stringify(catalog.choices)!==JSON.stringify(s.choices)){
-   catalog.basket_limit=s.basket_limit
-   catalog.purchase_sequences=s.purchase_sequences
-   catalog.buy_items=s.buy_items
-   catalog.choices=s.choices
-   taskOptions()
-   selectTask(draft?JSON.parse(draft):null)
- }
  el('load').disabled=s.ready||s.loading||s.ending||s.end_error
  el('load').textContent=s.ready?'已加载':s.loading?'加载中…':'加载模型'
  el('focus').textContent=s.focused?'游戏在前台':'等待切回游戏'
@@ -315,16 +307,16 @@ function show(s){
  el('detail').hidden=!result
  if(!result){el('summary').textContent=s.running?'正在执行…':'等待模型输出';return}
  if(result.loop){
-   const demo=result.plans.find(p=>p.demo)?.demo
-   const notice=demo?(demo.task==='plant'?'定时按住 4 已结束 · 请确认爆能器已安装，再按 F8 撤离':'视觉跟踪结束 · 请确认已持包，屏障解除后再按 F8'):'模型已结束 · 请核验结果'
-   const stats=demo?result.count+' 次观测 · 已发送 '+result.events+' 次控制更新':result.count+' 次推理 · 平均 '+result.ms+' ms · 发送 '+result.events+' 次动作'
+   const notice=result.termination==="model_failed"?"Model reported failure":"Model stopped. Check the recording."
+   const stats=result.count+' steps · '+result.ms+' ms · '+result.events+' actions'
    el('summary').textContent=[result.title,result.error||notice,'采集 '+result.capture_hz+' Hz · 观测 '+result.observation_hz+' Hz',stats].join('\n')
    const names={B:'B 键',click:'点击',wait:'等待',done:'结束',move:'移动'}
    function describeAction(p){
      if(p.op==='controls'){
-       const keys=(p.parts[0]?.keys||[]).map(k=>k==='four'?'4':k)
-       const dx=p.parts[0]?.delta?.[0]||0
-       return (keys.join(' + ')||'无按键')+(dx?' · 水平鼠标位移 '+dx:'')
+       const keyNames={one:'1',two:'2',three:'3',four:'4'}
+       const keys=(p.parts[0]?.keys||[]).map(k=>keyNames[k]||k)
+       const [dx,dy]=p.parts[0]?.delta||[0,0]
+       return (keys.join(' + ')||'无按键')+((dx||dy)?' · Δ '+dx+', '+dy:'')
      }
      if(p.op==='step')return p.parts.map(a=>(names[a.op]||a.op)+(a.xy?' '+a.xy.join(', '):'')).join(' → ')
      return names[p.op]||p.op
@@ -343,7 +335,15 @@ async function request(path='/state',body){
  try{
    const res=await fetch(path,path==='/state'?{}:{method:'POST',headers:{'Content-Type':'application/json'},body})
    if(!res.ok)throw Error(res.status)
-   show(await res.json())
+   const s=await res.json()
+   if(s.model!==catalog.model||path==='/refresh'){
+     const next=await (await fetch('/catalog')).json()
+     if(next.model!==s.model)return false
+     catalog=next
+     taskOptions()
+     selectTask(draft?JSON.parse(draft):null)
+   }
+   show(s)
    return true
  }catch(e){
    el('status').textContent='请求失败 · '+e

@@ -4,10 +4,8 @@ import time
 from . import protocol
 from .serial_port import WinSerial
 
-from agent.execution.actions import ActionChunk
+from agent.execution.actions import ActionChunk, KEY_NAMES as KEYS
 
-KEYS = {name: name for name in (*"WASDRQECXFB", "Space", "Shift", "Ctrl")}
-KEYS.update(one="1", two="2", three="3", four="4")
 BUTTONS = {"LB": "left", "RB": "right", "MB": "middle"}
 
 

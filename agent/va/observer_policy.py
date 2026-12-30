@@ -50,6 +50,10 @@ def load_policy(model):
     from agent.va.model_catalog import read_package
 
     package = read_package(model)
+    if package.recurrent:
+        from agent.va.recurrent_policy import load
+
+        return load(package)
     if package.protocol == "unified_v1":
         from agent.va.unified_policy import Predictor
 

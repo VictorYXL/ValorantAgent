@@ -5,6 +5,8 @@ from collections import deque
 import numpy as np
 import torch
 
+from .actions import KEY_NAMES
+
 KEYS = ("W", "A", "S", "D", "Space", "Shift", "Ctrl", "B")
 
 
@@ -52,10 +54,10 @@ class Predictor:
         )
 
 
-def dispatch(pico, held, action, check, *, keys_only=False):
+def dispatch(pico, held, action, check, *, keys_only=False, period=0.1):
     desired = set(action["keys"])
     dx, dy = map(int, action["delta"])
-    if not desired.issubset((*KEYS, "four")) or max(abs(dx), abs(dy)) > 1024:
+    if not desired.issubset(KEY_NAMES) or max(abs(dx), abs(dy)) > 1024:
         raise ValueError("Control value outside bounds")
     # Keep firmware's idle release armed. Only a fresh, guarded observation
     # may renew an unchanged hold, never an independent timer.
@@ -73,12 +75,12 @@ def dispatch(pico, held, action, check, *, keys_only=False):
         held.add(key)
     if keys_only:
         return
-    # Split one 100 ms prediction without changing its total displacement.
+    # Reserve a quarter of each prediction interval for feedback and device latency.
     steps = min(5, max(abs(dx), abs(dy)))
     start = time.monotonic()
     last = (0, 0)
     for i in range(1, steps + 1):
-        deadline = start + (i - 1) * 0.075 / steps
+        deadline = start + (i - 1) * (0.75 * period) / steps
         remaining = deadline - time.monotonic()
         if remaining > 0:
             time.sleep(remaining)

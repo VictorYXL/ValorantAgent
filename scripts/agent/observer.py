@@ -58,13 +58,17 @@ if os.name == "nt":
 else:
     u = None
 
-from scripts.agent.selection import CATALOG, describe
+from scripts.agent.selection import CATALOG, describe, options
 from agent.va.observer_policy import SLOTS, validate_visit
 
 
 def configure(package):
     choices = package.choices
+    fields = package.goal_codec.FIELDS if package.recurrent else codec.VOCAB["fields"]
     CATALOG.update(
+        model=package.path.name,
+        vocab=fields,
+        options=options(fields),
         basket_limit=package.limit,
         slots=SLOTS,
         # Legacy visits use slot constraints. Rolling packages declare exact sequences.
@@ -140,7 +144,8 @@ def queue_entry(goal):
     group = goal if isinstance(goal, list) else [goal]
     if not 1 <= len(group) <= CATALOG["basket_limit"]:
         raise ValueError("Unsupported task combination")
-    parts = [describe(codec.decode(codec.encode(g))) for g in group]
+    schema = PACKAGE.goal_codec
+    parts = [describe(schema.decode(schema.encode(g)), schema) for g in group]
     ids = [p["ids"] for p in parts]
     if any(row not in GOALS.values() for row in ids):
         raise ValueError("Unsupported goal")
@@ -343,17 +348,20 @@ def perform(job, hwnd, title):
         if skipping.is_set() and not state["ending"]:
             state["cursor"] += 1
             state["revision"] += 1
-            status = "已Skipping · " + (
+            status = "Skipped · " + (
                 "等待 F8" if state["cursor"] < len(state["queue"]) else "已到队尾"
             )
         elif cancel.is_set():
             status = "执行已中止 · 保留当前任务"
         elif result and result.get("error"):
             status = result["error"] + " · 保留当前任务"
+        elif result and result.get("termination") == "model_failed":
+            status = "Model reported failure. Task retained."
         elif result is not None:
             state["cursor"] += 1
             state["revision"] += 1
-            status = "动作已发送 · " + (
+            message = "Model stopped. Check the recording." if result.get("loop") else "动作已发送"
+            status = message + " · " + (
                 "等待下一次 F8" if state["cursor"] < len(state["queue"]) else "已到队尾"
             )
         state.update(
@@ -381,7 +389,7 @@ def handle(key, hwnd):
             else:
                 state["cursor"] += 1
                 state["revision"] += 1
-                state["status"] = "已Skipping · " + (
+                state["status"] = "Skipped · " + (
                     "等待 F8" if state["cursor"] < len(state["queue"]) else "已到队尾"
                 )
             return
@@ -474,7 +482,8 @@ class Handler(BaseHTTPRequestHandler):
                 .replace(b"{{PICO_PORT}}", PICO_PORT.encode())
             )
         elif self.path == "/catalog":
-            data = json.dumps(CATALOG).encode()
+            with lock:
+                data = json.dumps(CATALOG).encode()
         else:
             recording = recorder.status()
             with lock:
@@ -486,10 +495,6 @@ class Handler(BaseHTTPRequestHandler):
                         recording=recording,
                         task_lists=sorted(supported),
                         all_task_lists=sorted(all_names),
-                        purchase_sequences=CATALOG["purchase_sequences"],
-                        basket_limit=CATALOG["basket_limit"],
-                        buy_items=CATALOG["buy_items"],
-                        choices=CATALOG["choices"],
                     )
                 ).encode()
         self.send_response(200)
