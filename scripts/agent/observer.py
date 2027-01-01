@@ -59,17 +59,31 @@ else:
     u = None
 
 from utils.trial_goals import selectable
-from scripts.agent.selection import CATALOG, describe, options
+from utils.goal_methods import METHODS
+from agent.va.goal_methods import package_method
+from scripts.agent.selection import CATALOG, PARAMS, describe, options
 from agent.va.observer_policy import SLOTS, validate_visit
 
 
 def configure(package):
-    choices = [g for g in package.choices if selectable(g)]
+    method = package_method(package)
+    choices = [
+        describe(g, package.goal_codec, method)["goal"]
+        for g in package.choices
+        if selectable(g)
+    ]
     fields = package.goal_codec.FIELDS if package.recurrent else codec.VOCAB["fields"]
+    params = PARAMS.copy()
+    menu = options(fields)
+    if method is not None:
+        params["acquire"] = [*params["acquire"], "method"]
+        menu["method"] = list(METHODS)
     CATALOG.update(
         model=package.path.name,
+        weapon_method=method,
+        fields=params,
         vocab=fields,
-        options=options(fields),
+        options=menu,
         basket_limit=package.limit,
         slots=SLOTS,
         # Legacy visits use slot constraints. Rolling packages declare exact sequences.
@@ -118,9 +132,14 @@ state = dict(
 )
 
 
-def select_model(name):
+def select_model(name, packages=None):
     global VERSION, MODEL, SHA, PACKAGE_SHA, GOALS, PACKAGE
-    package = PACKAGES[name]
+    package = (packages if packages is not None else PACKAGES)[name]
+    configure(package)
+    if packages is not None:
+        PACKAGES.clear()
+        PACKAGES.update(packages)
+        AVAILABLE[:] = packages
     VERSION, MODEL, SHA, PACKAGE_SHA, GOALS, PACKAGE = (
         name,
         package.path,
@@ -129,7 +148,6 @@ def select_model(name):
         package.goals,
         package,
     )
-    configure(package)
     state.update(
         model=name,
         loop_timeout_s=48,
@@ -146,7 +164,7 @@ def queue_entry(goal):
     if not 1 <= len(group) <= CATALOG["basket_limit"]:
         raise ValueError("Unsupported task combination")
     schema = PACKAGE.goal_codec
-    parts = [describe(schema.decode(schema.encode(g)), schema) for g in group]
+    parts = [describe(g, schema, CATALOG["weapon_method"]) for g in group]
     if not all(selectable(p["goal"]) for p in parts):
         raise ValueError("Release requires primary, secondary or spike")
     ids = [p["ids"] for p in parts]
@@ -168,7 +186,7 @@ def queue_entry(goal):
 _list_support = {}
 
 
-def task_lists(all_names=None):
+def task_lists(all_names=None, preferred=None):
     available = {}
     try:
         paths = list(TASK_LIST_DIR.iterdir())
@@ -183,7 +201,7 @@ def task_lists(all_names=None):
             info = path.stat()
             if not path.is_file() or info.st_size > 4194304:
                 continue
-            key = (id(PACKAGE), info.st_mtime_ns, info.st_size)
+            key = (id(PACKAGE), CATALOG["weapon_method"], info.st_mtime_ns, info.st_size)
             if _list_support.get(path, (None,))[0] != key:
                 data = json.loads(path.read_text(encoding="utf-8-sig"))
                 tasks = data.get("tasks") if isinstance(data, dict) else None
@@ -192,10 +210,12 @@ def task_lists(all_names=None):
                     and bool(tasks)
                     and data.get("format") == "test_va.queue.v1"
                 )
+                explicit = False
                 if valid:
                     try:
                         for goal in tasks:
-                            queue_entry(goal)
+                            entry = queue_entry(goal)
+                            explicit |= entry.get("method_source") == "command"
                     except (
                         ValueError,
                         TypeError,
@@ -204,9 +224,11 @@ def task_lists(all_names=None):
                         AttributeError,
                     ):
                         valid = False
-                _list_support[path] = key, valid
+                _list_support[path] = key, valid, explicit
             if _list_support[path][1]:
                 available[path.name] = path
+                if preferred is not None and _list_support[path][2]:
+                    preferred.append(path.name)
         except (OSError, ValueError):
             continue
     return available
@@ -281,6 +303,8 @@ def load():
         SHA, PACKAGE_SHA = package_checksums(MODEL)
         if PACKAGE.expected is not None and SHA != PACKAGE.expected:
             raise ValueError("Model checksum mismatch")
+        if package_method(PACKAGE, PACKAGE_SHA) != CATALOG["weapon_method"]:
+            raise ValueError("Goal declarations changed, refresh the list")
         from agent.runtime import prepare
 
         infer = prepare(MODEL, u)
@@ -404,11 +428,12 @@ def handle(key, hwnd):
         selection = state["queue"][pos]
         goal = selection["goal"]
         ids = selection["ids"]
-        if not all(
-            row in GOALS.values()
-            for row in (ids if isinstance(ids[0], list) else [ids])
-        ):
-            state.update(status="当前模型不支持该组合 · 请在网页删除当前任务")
+        try:
+            checked = queue_entry(goal)
+            if checked["ids"] != ids or checked["goal"] != goal:
+                raise ValueError("Stale queue entry")
+        except (KeyError, ValueError, TypeError, AttributeError, IndexError):
+            state.update(status="当前模型不支持该任务或拾取方式 · 请重新选择")
             return
         job = dict(
             queue_index=pos + 1,
@@ -423,6 +448,8 @@ def handle(key, hwnd):
             record=state["record_enabled"],
             execute=True,
         )
+        if "method_source" in selection:
+            job["method_source"] = selection["method_source"]
         skipping.clear()
         cancel.clear()
         state.update(
@@ -490,12 +517,14 @@ class Handler(BaseHTTPRequestHandler):
             recording = recorder.status()
             with lock:
                 all_names = []
-                supported = task_lists(all_names)
+                preferred = []
+                supported = task_lists(all_names, preferred)
                 data = json.dumps(
                     dict(
                         state,
                         recording=recording,
                         task_lists=sorted(supported),
+                        preferred_task_lists=sorted(preferred),
                         all_task_lists=sorted(all_names),
                     )
                 ).encode()
@@ -543,10 +572,11 @@ class Handler(BaseHTTPRequestHandler):
                 packages = discover(MODEL_DIR)
                 if not packages:
                     return self.send_error(400)
-                PACKAGES.clear()
-                PACKAGES.update(packages)
-                AVAILABLE[:] = packages
-                select_model(VERSION if VERSION in PACKAGES else AVAILABLE[0])
+                try:
+                    name = VERSION if VERSION in packages else next(iter(packages))
+                    select_model(name, packages)
+                except (OSError, ValueError, TypeError, KeyError):
+                    return self.send_error(400)
         elif self.path == "/model":
             try:
                 size = int(self.headers["Content-Length"])
@@ -560,7 +590,7 @@ class Handler(BaseHTTPRequestHandler):
                     ):
                         return self.send_error(409)
                     select_model(name)
-            except (ValueError, KeyError, TypeError):
+            except (OSError, ValueError, KeyError, TypeError):
                 return self.send_error(400)
         elif self.path == "/deadline":
             try:

@@ -48,15 +48,11 @@ Saved lists use stable task IDs and English item aliases where defined.
 Older lists with canonical item names remain valid.
 Set `VA_TASK_LIST_DIR` to use a different directory. The console can also
 create queues manually and import or export `test_va.queue.v1` files.
-An empty or missing directory leaves those controls available. Copy
-existing presets from `scripts/agent/lists/` before upgrading an older checkout.
-To recover the 17 original presets after upgrading, use a checkout with
-the previous revision available and an empty destination directory.
-
-```powershell
-git archive --format=zip -o ..\va-presets.zip 3c74a64:scripts/agent/lists
-Expand-Archive ..\va-presets.zip ..\data\va_task_lists
-```
+An empty or missing directory leaves manual entry available. Synchronize
+the model root (including `goal_methods.json`) and the task list directory
+together. The local interaction presets cover spike pickup (04.1),
+walk-over pickup (04.2), orb collection (04.3) and interaction pickup
+(04.4). Select a teacher that supports the desired command.
 
 Connect a Pico with the matching GameSkill firmware before execution.
 The serial transport and frame encoder are included. Check the active
@@ -133,6 +129,20 @@ The following settings illustrate the manifest fields.
 An individual trial goal uses the verb and item followed by five zeros.
 For example, `[9,153,0,0,0,0,0]` selects `acquire` with `item_id=spike`.
 Only listed goals are selectable.
+
+For `acquire` with `item_id=weapon`, queues may also specify
+`params.method`. Use `walk_over` for automatic pickup or `interact` to
+approach and use the interaction control, allowing a replacement.
+The console checks this request against `goal_methods.json` in the model
+root, keyed by the complete package SHA-256. It never switches models.
+A missing declaration permits only legacy requests. An omitted method
+retains the selected teacher's behavior. The queue and recording include
+the resolved method when known and mark its source as `command` or
+`package`. Saved queues carry the resolved choice.
+
+Both frozen teachers still receive `[9,155,0,0,0,0,0]`. Preserve the
+method separately when grouping examples for joint training. The helper
+`utils.goal_methods.training_key` rejects ambiguous weapon commands.
 
 For K keys and D hidden units, `forward(rgb, goal, previous, state)` takes
 uint8 RGB `[1,H,W,3]`, int64 goal `[1,7]`, float32 previous action

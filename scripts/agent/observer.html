@@ -147,6 +147,7 @@ function selectTask(saved){
  let rows=catalog.choices.filter(g=>g.task_id===task)
  el('params').replaceChildren()
  for(const key of catalog.fields[task]){
+   if(!rows.some(row=>Object.hasOwn(row.params,key)))continue
    const label=document.createElement('label'),input=document.createElement('select')
    label.textContent=catalog.labels[key]||key
    input.id=key
@@ -173,6 +174,7 @@ function update(){
  const task_id=el('task').value,params={}
  for(const key of catalog.fields[task_id]){
    const input=el(key)
+   if(!input)continue
    const hidden=input.value===''&&input.options.length===1
    input.parentElement.hidden=hidden
    params[key]=input.value||null
@@ -272,9 +274,11 @@ function show(s){
  if(!s.queue||current&&s.revision<current.revision)return
  drawQueue(s)
  const picker=el('taskList'), supported=s.task_lists||[], names=s.all_task_lists||supported
- const listKey=JSON.stringify([names,supported])
+ const preferred=s.preferred_task_lists||[]
+ const listKey=JSON.stringify([s.model,names,supported,preferred])
  if(listKey!==picker.dataset.names){
-  const previous=picker.value
+  const previous=picker.dataset.model===s.model?picker.value:preferred[0]
+  picker.dataset.model=s.model
   fillOptions(picker,names,new Set(supported),previous)
   if(names.length&&!supported.length)picker.add(new Option('当前模型无可用列表','',true,true),0)
   if(!names.length)picker.add(new Option('暂无预设列表',''))
@@ -347,7 +351,7 @@ async function request(path='/state',body){
    return true
  }catch(e){
    el('status').textContent='请求失败 · '+e
-   if(path==='/queue')el('sync').textContent='队列未更新，请核对进度后重试'
+   if(path==='/queue')el('sync').textContent='队列未更新，请核对当前模型、拾取方式和队列进度'
  }finally{busy=false}
 }
 async function init(){

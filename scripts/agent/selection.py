@@ -1,6 +1,7 @@
 """Browser task selection, independent of the model's supported goals."""
 
 from utils import task_codec as codec, trial_goals
+from utils.goal_methods import resolve
 from utils.goals import CAT
 from utils.goals import goal_adapter
 
@@ -19,6 +20,7 @@ NAMES = dict(
 )
 LABELS = dict(
     item_id="物品",
+    method="拾取方式",
     recipient="接收者",
     region_id="区域",
     ability_id="技能",
@@ -28,6 +30,8 @@ LABELS = dict(
 TEXT = dict(
     spike="爆能器",
     weapon="任意武器",
+    walk_over="走过拾取",
+    interact="交互拾取（允许替换）",
     primary="主武器",
     secondary="副武器（手枪）",
     orb="终极技能法球",
@@ -82,10 +86,17 @@ CATALOG = dict(
 )
 
 
-def describe(goal, goal_codec=codec):
-    params = goal["params"]
+def describe(goal, goal_codec=codec, supported_method=None):
+    canonical, ids = resolve(goal, goal_codec, supported_method)
+    params = canonical["params"]
     title = " · ".join(
         [NAMES.get(goal["task_id"], goal["task_id"])]
         + [TEXT.get(v, v) for v in params.values() if v is not None]
     )
-    return dict(goal=goal, title=title, ids=goal_codec.encode(goal))
+    entry = dict(goal=canonical, title=title, ids=ids)
+    if "method" in params:
+        explicit = "method" in goal["params"]
+        entry["method_source"] = "command" if explicit else "package"
+        if not explicit:
+            entry["title"] += "（沿用模型）"
+    return entry
