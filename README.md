@@ -16,6 +16,11 @@ packages outside this checkout.
 Use Python 3.12. Put each complete, trusted model package under
 `../models/va/<version>/` relative to the repository. Keep the package files
 together, including the policy, goals, manifest and navigation assets.
+The console lists stable releases first and sorts experiment numbers numerically.
+Choose an experimental package explicitly. After a version consolidation,
+sync the complete model and task list directories before restarting the console.
+Check the package SHA256 against the [model index](../models/va/README.md).
+An older experiment can share a name or a policy file with a different package.
 
 Run `scripts\agent\start.cmd` from the checkout. The launcher uses the
 interpreter in `VA_PYTHON` if set, then the repository's `.venv`, then
@@ -201,7 +206,7 @@ For example, transfer the two pointer coordinate outputs from a student
 trained with the shared layers frozen.
 
 ```sh
-python -m train.va.student.merge ../models/va/v0.4_e4 ../others/head-only-student \
+python -m train.va.student.merge ../models/va/v0.4_e2 ../others/head-only-student \
   ../others/merged-student --rows 4 5
 ```
 

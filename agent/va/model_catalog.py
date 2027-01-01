@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from utils import task_codec as codec, trial_goals
@@ -144,6 +145,24 @@ def read_package(path):
     return package
 
 
+def _catalog_order(item):
+    """Keep stable releases ahead of diagnostic packages in the console."""
+    name, package = item
+    parsed = re.fullmatch(r"v([0-9]+)\.([0-9]+)(?:_e([0-9]+))?", name)
+    version = ()
+    stable = False
+    if parsed:
+        stable = parsed[3] is None
+        version = tuple(map(int, parsed.groups("0")))
+    return (
+        stable,
+        package.recurrent is None,
+        package.rolling,
+        version,
+        name.casefold(),
+    )
+
+
 def discover(root):
     packages = {}
     for path in root.iterdir():
@@ -153,13 +172,4 @@ def discover(root):
             packages[path.name] = read_package(path)
         except (OSError, ValueError, TypeError, KeyError, IndexError) as exc:
             print(f"Skipping {path.name}: {exc}")
-    return dict(
-        sorted(
-            packages.items(),
-            # A trial package must not displace the previous default.
-            key=lambda pair: (
-                pair[1].recurrent is None, pair[1].rolling, pair[0].casefold()
-            ),
-            reverse=True,
-        )
-    )
+    return dict(sorted(packages.items(), key=_catalog_order, reverse=True))
