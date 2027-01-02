@@ -49,7 +49,7 @@ Older lists with canonical item names remain valid.
 Set `VA_TASK_LIST_DIR` to use a different directory. The console can also
 create queues manually and import or export `test_va.queue.v1` files.
 An empty or missing directory leaves manual entry available. Synchronize
-the model root (including `goal_methods.json`) and the task list directory
+the selected model package and the task list directory
 together. The local interaction presets cover spike pickup (04.1),
 walk-over pickup (04.2), orb collection (04.3) and interaction pickup
 (04.4). Select a teacher that supports the desired command.
@@ -133,8 +133,8 @@ Only listed goals are selectable.
 For `acquire` with `item_id=weapon`, queues may also specify
 `params.method`. Use `walk_over` for automatic pickup or `interact` to
 approach and use the interaction control, allowing a replacement.
-The console checks this request against `goal_methods.json` in the model
-root, keyed by the complete package SHA-256. It never switches models.
+The console checks the selected package’s `goals.json` key, either
+`acquire weapon walk_over` or `acquire weapon interact`. It never switches models.
 A missing declaration permits only legacy requests. An omitted method
 retains the selected teacher's behavior. The queue and recording include
 the resolved method when known and mark its source as `command` or

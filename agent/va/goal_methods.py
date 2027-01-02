@@ -1,39 +1,23 @@
-"""Read optional, content-addressed goal declarations for frozen teachers."""
+"""Read acquisition methods from the selected teacher's goals.json."""
 
-import json
-import re
-
-from utils.goal_methods import WEAPON, split_method
-from .model_catalog import package_checksums
+from utils.goal_methods import METHODS, WEAPON
 
 
-def _unique(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate key in goal_methods.json")
-    return result
-
-
-def package_method(package, checksum=None):
-    if not package.recurrent or WEAPON not in package.choices:
+def package_method(package):
+    if not package.recurrent:
         return None
-    path = package.path.parent / "goal_methods.json"
-    if not path.is_file():
-        return None
-    data = json.loads(path.read_text("utf-8-sig"), object_pairs_hook=_unique)
-    if (
-        not isinstance(data, dict)
-        or set(data) != {"format", "packages"}
-        or data["format"] != "va.goal_methods.v1"
-        or not isinstance(data["packages"], dict)
-    ):
-        raise ValueError("Invalid goal_methods.json")
-    methods = {}
-    for digest, goal in data["packages"].items():
-        base, method = split_method(goal)
-        if not re.fullmatch("[a-f0-9]{64}", digest) or base != WEAPON or method is None:
-            raise ValueError("Invalid goal method declaration")
-        methods[digest] = method
-    if checksum is None:
-        _, checksum = package_checksums(package.path)
-    return methods.get(checksum)
+    methods = []
+    for name, goal in zip(package.goals, package.choices):
+        if goal != WEAPON:
+            if name.startswith("acquire weapon "):
+                raise ValueError("Weapon declaration has a non-weapon goal vector")
+            continue
+        if name == "acquire weapon":
+            methods.append(None)
+        elif name.startswith("acquire weapon ") and name.removeprefix("acquire weapon ") in METHODS:
+            methods.append(name.removeprefix("acquire weapon "))
+        else:
+            raise ValueError(f"Invalid weapon goal declaration: {name}")
+    if len(methods) > 1:
+        raise ValueError("A frozen teacher supports only one weapon pickup method")
+    return methods[0] if methods else None

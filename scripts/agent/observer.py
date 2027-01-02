@@ -303,7 +303,7 @@ def load():
         SHA, PACKAGE_SHA = package_checksums(MODEL)
         if PACKAGE.expected is not None and SHA != PACKAGE.expected:
             raise ValueError("Model checksum mismatch")
-        if package_method(PACKAGE, PACKAGE_SHA) != CATALOG["weapon_method"]:
+        if package_method(PACKAGE) != CATALOG["weapon_method"]:
             raise ValueError("Goal declarations changed, refresh the list")
         from agent.runtime import prepare
 
