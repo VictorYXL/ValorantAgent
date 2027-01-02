@@ -30,8 +30,8 @@ LABELS = dict(
 TEXT = dict(
     spike="爆能器",
     weapon="任意武器",
-    walk_over="走过拾取",
-    interact="交互拾取（允许替换）",
+    walk_over="自动拾取",
+    interact="交互拾取",
     primary="主武器",
     secondary="副武器（手枪）",
     orb="终极技能法球",
@@ -97,6 +97,5 @@ def describe(goal, goal_codec=codec, supported_method=None):
     if "method" in params:
         explicit = "method" in goal["params"]
         entry["method_source"] = "command" if explicit else "package"
-        if not explicit:
-            entry["title"] += "（沿用模型）"
+        entry["title"] = TEXT[params["method"]]
     return entry
