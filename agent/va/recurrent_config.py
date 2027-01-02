@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 from agent.execution.actions import KEY_NAMES
-from utils import trial_goals
+from utils import joint_goals, trial_goals
 
 
 def positive(value, name):
@@ -24,10 +24,11 @@ class RecurrentConfig:
     mouse_scale: float
     sensitivity: float
     shadow_only: bool
+    goal_version: str = trial_goals.VERSION
 
     @classmethod
     def parse(cls, config):
-        if config.get("goal_version") != trial_goals.VERSION:
+        if config.get("goal_version") not in (trial_goals.VERSION, joint_goals.VERSION):
             raise ValueError("Unsupported recurrent goal vocabulary")
         digest = config.get("sha256")
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -64,6 +65,7 @@ class RecurrentConfig:
             positive(config.get("mouse_scale"), "mouse_scale"),
             positive(config.get("sensitivity"), "sensitivity"),
             shadow_only,
+            config["goal_version"],
         )
 
     @property

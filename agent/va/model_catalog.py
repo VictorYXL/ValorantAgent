@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from utils import task_codec as codec, trial_goals
+from utils import joint_goals, task_codec as codec, trial_goals
 from .recurrent_config import RecurrentConfig
 
 
@@ -20,6 +20,8 @@ class Package:
 
     @property
     def goal_codec(self):
+        if self.recurrent and self.recurrent.goal_version == joint_goals.VERSION:
+            return joint_goals
         return trial_goals if self.recurrent else codec
 
     def encode_group(self, rows):

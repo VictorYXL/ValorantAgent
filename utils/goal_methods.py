@@ -27,6 +27,9 @@ def split_method(goal):
 
 def resolve(goal, codec, supported_method=None):
     """Keep the semantic goal for the queue and the original IDs for inference."""
+    if supported_method == METHODS:
+        ids = codec.encode(goal)
+        return codec.decode(ids), ids
     base, requested = split_method(goal)
     if requested is not None and requested != supported_method:
         raise ValueError("The selected package does not support this acquisition method")

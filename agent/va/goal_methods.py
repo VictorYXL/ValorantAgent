@@ -6,6 +6,10 @@ from utils.goal_methods import METHODS, WEAPON
 def package_method(package):
     if not package.recurrent:
         return None
+    from utils import joint_goals
+
+    if package.goal_codec is joint_goals:
+        return METHODS
     methods = []
     for name, goal in zip(package.goals, package.choices):
         if goal != WEAPON:
