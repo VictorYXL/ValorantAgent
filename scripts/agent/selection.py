@@ -97,5 +97,7 @@ def describe(goal, goal_codec=codec, supported_method=None):
     if "method" in params:
         explicit = "method" in goal["params"]
         entry["method_source"] = "command" if explicit else "package"
-        entry["title"] = TEXT[params["method"]]
+        entry["title"] = " · ".join(
+            (NAMES["acquire"], TEXT[params["method"]], TEXT[params["item_id"]])
+        )
     return entry
